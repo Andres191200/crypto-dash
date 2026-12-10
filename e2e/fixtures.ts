@@ -4,9 +4,11 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { FakeBinance } from "./fake-binance";
+import { ticker } from "./markets";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /**
  * Every test runs against a fresh fake Binance, so the page never talks to
@@ -58,4 +60,23 @@ export function stat(card: Locator, label: string): Locator {
     .getByRole("term")
     .filter({ hasText: new RegExp(`^${label}$`) })
     .locator("xpath=following-sibling::dd[1]");
+}
+
+/**
+ * Runs the page's clock for `ms`, with a market message every few seconds
+ * so the feed never looks stalled and the socket stays up.
+ */
+export async function runKeepingTheFeedAlive(
+  page: Page,
+  fake: FakeBinance,
+  ms: number,
+) {
+  const step = 5_000;
+  const bitcoinPrice = stat(coinCard(page, "Bitcoin BTC"), "Price");
+  for (let n = 0; n * step < ms; n++) {
+    const cents = n % 2 === 0 ? "19" : "18";
+    fake.sendTicker("BTCUSDT", ticker(`47432.${cents}000000`, "1.204"));
+    await expect(bitcoinPrice).toHaveText(`47,432.${cents} USDT`);
+    await page.clock.runFor(step);
+  }
 }

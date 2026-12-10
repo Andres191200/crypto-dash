@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
-import { CandleChart, ChartUnavailable } from "@/components/candle-chart";
+import {
+  CandleChart,
+  ChartLoading,
+  ChartUnavailable,
+} from "@/components/candle-chart";
+import { CandleIntervalSelector } from "@/components/candle-interval-selector";
 import { changeColor, QuoteAsset, StatValue } from "@/components/coin-card";
 import { LocalTime } from "@/components/local-time";
-import type { FeaturedCardView } from "@/dashboard/dashboard-model";
+import type {
+  CandleInterval,
+  FeaturedCardView,
+} from "@/dashboard/dashboard-model";
 
 /**
  * The full-width card presenting the Featured Coin: why it is featured, since
@@ -11,8 +19,12 @@ import type { FeaturedCardView } from "@/dashboard/dashboard-model";
  */
 export function FeaturedCard({
   card: { coin, data, featuredSince, chart },
+  candleInterval,
+  onCandleIntervalChange,
 }: {
   card: FeaturedCardView;
+  candleInterval: CandleInterval;
+  onCandleIntervalChange: (interval: CandleInterval) => void;
 }) {
   const stats = data.state === "present" ? data.stats : null;
   const change = stats ? changeColor[stats.direction] : "";
@@ -84,15 +96,25 @@ export function FeaturedCard({
         </FeaturedStat>
       </dl>
 
-      {chart.state === "present" ? (
-        <CandleChart
-          key={coin.ticker}
-          coinName={coin.name}
-          candles={chart.candles}
+      <div className="flex flex-1 flex-col gap-3">
+        <CandleIntervalSelector
+          interval={candleInterval}
+          onChange={onCandleIntervalChange}
         />
-      ) : (
-        <ChartUnavailable />
-      )}
+        {chart.state === "present" ? (
+          // A new coin or interval starts a new chart, fitted to its 24 hours.
+          <CandleChart
+            key={`${coin.ticker}-${candleInterval}`}
+            coinName={coin.name}
+            interval={candleInterval}
+            candles={chart.candles}
+          />
+        ) : chart.state === "loading" ? (
+          <ChartLoading />
+        ) : (
+          <ChartUnavailable />
+        )}
+      </div>
     </section>
   );
 }

@@ -14,9 +14,9 @@ import {
 import { useEffect, useRef } from "react";
 import type { Candle } from "@/dashboard/binance-message";
 import {
-  CANDLE_INTERVAL,
   formatPrice,
   priceDecimals,
+  type CandleInterval,
 } from "@/dashboard/dashboard-model";
 import { QUOTE_ASSET } from "@/tracked-coins";
 
@@ -36,13 +36,16 @@ const colors = {
  * Charts. The server renders its box at full size, so it takes its place on
  * first paint; the Candles are drawn once the page hydrates.
  *
- * Its key should be the Featured Coin: a new coin starts a new chart.
+ * Its key should be the Featured Coin and the Candle interval: a new coin
+ * or interval starts a new chart, fitted to its 24 hours.
  */
 export function CandleChart({
   coinName,
+  interval,
   candles,
 }: {
   coinName: string;
+  interval: CandleInterval;
   /** The last 24 hours of Candles, oldest first; the last one is current. */
   candles: readonly Candle[];
 }) {
@@ -122,7 +125,7 @@ export function CandleChart({
   const current = candles.at(-1);
   return (
     <figure
-      aria-label={`${coinName} Candle chart, last 24 hours of ${CANDLE_INTERVAL.name} Candles`}
+      aria-label={`${coinName} Candle chart, last 24 hours of ${interval} Candles`}
       data-candle-count={candles.length}
       className="relative min-h-64 flex-1"
     >
@@ -135,6 +138,21 @@ export function CandleChart({
         </figcaption>
       )}
     </figure>
+  );
+}
+
+/**
+ * The space a Candle chart takes while the Candle history of a newly
+ * selected interval is on its way from our server.
+ */
+export function ChartLoading() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-64 flex-1 items-center justify-center rounded-xl border border-dashed border-border"
+    >
+      <p className="text-sm text-muted">Loading chart…</p>
+    </div>
   );
 }
 
