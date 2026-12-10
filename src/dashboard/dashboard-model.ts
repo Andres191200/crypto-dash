@@ -189,6 +189,11 @@ const DISCONNECTED_AFTER_ATTEMPTS = 5;
  * even if it is still open.
  */
 const STALLED_AFTER_MS = 10_000;
+/**
+ * Sorted by a live value, the grid re-sorts on its own at most this often
+ * and holds its order in between, so cards don't jump while being read.
+ */
+const RESORT_EVERY_MS = 60_000;
 
 export function createDashboardModel({
   coins,
@@ -241,6 +246,13 @@ export function createDashboardModel({
    */
   let lastHeardAt = clock.now();
   let query = initialQuery;
+  /**
+   * Every Tracked Coin in the grid's current order, held between sorts;
+   * the Featured Coin keeps its place, for when it returns to the grid.
+   */
+  let order = sorted(coins);
+  /** When `order` was last sorted. */
+  let sortedAt = clock.now();
   let current = render();
   const listeners = new Set<() => void>();
 
@@ -283,7 +295,7 @@ export function createDashboardModel({
 
   function render(): DashboardView {
     const featured = featuredCoin();
-    const cards = sorted(coins)
+    const cards = order
       .filter((coin) => coin !== featured && matches(coin, query))
       .map(cardView);
     return {
@@ -310,6 +322,22 @@ export function createDashboardModel({
           : []),
       ],
     };
+  }
+
+  /** Sorts the grid afresh; returns whether its order changed. */
+  function resort(): boolean {
+    const next = sorted(coins);
+    sortedAt = clock.now();
+    if (next.every((coin, i) => coin === order[i])) return false;
+    order = next;
+    return true;
+  }
+
+  /** When the grid next re-sorts on its own; `null` if it never does. */
+  function resortAt(): number | null {
+    return query.sort === "change" || query.sort === "volume"
+      ? sortedAt + RESORT_EVERY_MS
+      : null;
   }
 
   /**
@@ -431,6 +459,7 @@ export function createDashboardModel({
     setQuery(next) {
       if (sameGridQuery(query, next)) return;
       query = next;
+      resort();
       changed();
     },
     tick() {
@@ -458,6 +487,10 @@ export function createDashboardModel({
         status = "disconnected";
         viewChanged = true;
       }
+      const resortDue = resortAt();
+      if (resortDue !== null && now >= resortDue && resort()) {
+        viewChanged = true;
+      }
       if (viewChanged) changed();
     },
     nextTickAt() {
@@ -466,6 +499,7 @@ export function createDashboardModel({
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
+        resortAt(),
       ].filter((at) => at !== null);
       return due.length > 0 ? Math.min(...due) : null;
     },

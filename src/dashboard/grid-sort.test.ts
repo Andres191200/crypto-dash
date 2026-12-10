@@ -63,8 +63,63 @@ function newDashboard({
     evaluation,
     query,
   });
-  return { model, ...time };
+  /**
+   * Lets `ms` pass, ticking the model only when it asks to be ticked, as
+   * the browser does.
+   */
+  const pass = (ms: number) => {
+    const until = time.clock.now() + ms;
+    for (;;) {
+      const at = model.nextTickAt();
+      if (at === null || at > until) break;
+      time.advance(Math.max(0, at - time.clock.now()));
+      model.tick();
+    }
+    time.advance(until - time.clock.now());
+  };
+  return { model, pass, ...time };
 }
+
+/** A combined-stream `@ticker` message in Binance's wire shape. */
+function tickerMessage(
+  symbol: string,
+  { changePercent, quoteVolume }: { changePercent: string; quoteVolume: string },
+): string {
+  return JSON.stringify({
+    stream: `${symbol.toLowerCase()}@ticker`,
+    data: {
+      e: "24hrTicker",
+      E: 1796931854018,
+      s: symbol,
+      p: "0.31000000",
+      P: changePercent,
+      w: "10.00000000",
+      x: "10.00000000",
+      c: "10.00000000",
+      Q: "1.00000000",
+      b: "10.00000000",
+      B: "2.60642000",
+      a: "10.00000000",
+      A: "2.66551000",
+      o: "10.00000000",
+      h: "11.00000000",
+      l: "9.00000000",
+      v: "34953.04805000",
+      q: quoteVolume,
+      O: 1796845454007,
+      C: 1796931854007,
+      F: 7005982135,
+      L: 7011908392,
+      n: 5926258,
+    },
+  });
+}
+
+/** DOGE, last on 24h Change on the red day, suddenly up 9% on huge volume. */
+const dogeSurges = tickerMessage("DOGEUSDT", {
+  changePercent: "9.000",
+  quoteVolume: "9000000000.00000000",
+});
 
 function gridTickers(model: DashboardModel): Ticker[] {
   return model.view().grid.cards.map((card) => card.coin.ticker);
@@ -262,5 +317,105 @@ describe("sorting the grid", () => {
     model.setQuery(defaultGridQuery);
 
     expect(gridTickers(model)).toEqual(trackedCoins.map((coin) => coin.ticker));
+  });
+});
+
+describe("the Featured Card", () => {
+  /** The red day, but SOL is up 7.81% and was featured. */
+  const solFeatured: Evaluation = {
+    ...redDay,
+    featured: "SOL",
+    tickers: { ...redDay.tickers, SOLUSDT: stats(7.81, 1_200_000_000) },
+  };
+
+  test.each<GridQuery>([
+    { search: "", sort: "change", direction: "desc" },
+    { search: "", sort: "change", direction: "asc" },
+    { search: "", sort: "volume", direction: "desc" },
+    { search: "", sort: "name", direction: "desc" },
+  ])("sorting never affects it (by $sort, $direction)", (query) => {
+    const { model, pass } = newDashboard({ evaluation: solFeatured });
+    const featured = model.view().featured;
+
+    model.setQuery(query);
+    pass(60_000);
+
+    expect(model.view().featured).toEqual(featured);
+    expect(gridTickers(model)).not.toContain("SOL");
+  });
+
+  test("a coin that stops being featured returns to its sorted place", () => {
+    const { model } = newDashboard({
+      evaluation: solFeatured,
+      query: { search: "", sort: "volume", direction: "desc" },
+    });
+
+    model.evaluate({ ...redDay, evaluatedAt: EVALUATED_AT + 60_000 });
+
+    expect(gridTickers(model).slice(0, 3)).toEqual(["BTC", "SOL", "ETH"]);
+  });
+});
+
+describe("when the order updates", () => {
+  const byChange: GridQuery = { search: "", sort: "change", direction: "desc" };
+
+  test("by a live criterion, the order holds while values change", () => {
+    const { model } = newDashboard({ query: byChange });
+    const before = gridTickers(model);
+
+    model.receive(dogeSurges);
+
+    expect(gridTickers(model)).toEqual(before);
+  });
+
+  test.each<GridQuery>([
+    byChange,
+    { search: "", sort: "volume", direction: "desc" },
+  ])(
+    "by a live criterion, the grid re-sorts on its own once 60 s have passed (by $sort)",
+    (query) => {
+      const { model, pass } = newDashboard({ query });
+      model.receive(dogeSurges);
+
+      pass(59_999);
+      expect(gridTickers(model)[0]).not.toBe("DOGE");
+
+      pass(1);
+      expect(gridTickers(model)[0]).toBe("DOGE");
+    },
+  );
+
+  test("a query change applies immediately, with the latest values", () => {
+    const { model } = newDashboard({ query: byChange });
+    model.receive(dogeSurges);
+
+    model.setQuery({ ...byChange, direction: "asc" });
+
+    expect(gridTickers(model).at(-1)).toBe("DOGE");
+  });
+
+  test.each<GridQuery>([
+    defaultGridQuery,
+    { search: "", sort: "name", direction: "asc" },
+  ])("by $sort, the grid never reorders on its own", (query) => {
+    const { model, pass } = newDashboard({ query });
+    const before = gridTickers(model);
+
+    model.receive(dogeSurges);
+    pass(10 * 60_000);
+
+    expect(gridTickers(model)).toEqual(before);
+  });
+
+  test("after a re-sort, the new order holds for another 60 s", () => {
+    const { model, pass } = newDashboard({ query: byChange });
+    pass(60_000);
+    model.receive(dogeSurges);
+
+    pass(59_999);
+    expect(gridTickers(model)[0]).not.toBe("DOGE");
+
+    pass(1);
+    expect(gridTickers(model)[0]).toBe("DOGE");
   });
 });
