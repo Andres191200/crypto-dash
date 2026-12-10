@@ -69,13 +69,39 @@ export class FakeBinance {
   }
 
   static async start(port = FAKE_BINANCE_PORT): Promise<FakeBinance> {
+    // REST requests are answered by `handleRest`.
     const server = createServer();
-    const wss = new WebSocketServer({ server, path: "/stream" });
+    const gate = { refusing: false };
+    const wss = new WebSocketServer({
+      server,
+      path: "/stream",
+      // Refuses with 451, as Binance refuses visitors from some regions.
+      verifyClient: (_, accept) => accept(!gate.refusing, 451),
+    });
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
       server.listen(port, "127.0.0.1", resolve);
     });
-    return new FakeBinance(server, wss);
+    const fake = new FakeBinance(server, wss);
+    fake.gate = gate;
+    return fake;
+  }
+
+  /** Whether new sockets are refused; shared with the server's handshake. */
+  private gate = { refusing: false };
+
+  /** Cuts every open socket abruptly, with no close frame. */
+  dropConnections(): void {
+    for (const { socket } of this.subscribers) socket.terminate();
+  }
+
+  /** Refuses new sockets until `acceptConnections()`. */
+  refuseConnections(): void {
+    this.gate.refusing = true;
+  }
+
+  acceptConnections(): void {
+    this.gate.refusing = false;
   }
 
   get port(): number {

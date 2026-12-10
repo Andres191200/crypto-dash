@@ -103,3 +103,13 @@ body {
     opacity: 0;
   }
 }
+
+/* Sonner drops all toast motion under reduced motion, so the Reconnecting
+   toast would pop in and out. Keep its fade, same timing, without the
+   slide. Only one toast is ever shown, so it needs no stacking offset. */
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast] {
+    transform: none !important;
+    transition: opacity 400ms ease !important;
+  }
+}

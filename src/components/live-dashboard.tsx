@@ -1,7 +1,9 @@
 "use client";
 
 import { CoinGrid } from "@/components/coin-grid";
+import { DashboardLayout } from "@/components/dashboard-layout";
 import { FeaturedCard } from "@/components/featured-card";
+import { ReconnectingToast } from "@/components/reconnecting-toast";
 import type { Evaluation } from "@/dashboard/dashboard-model";
 import { useEvaluationRefresh } from "@/dashboard/use-evaluation-refresh";
 import { useLiveDashboard } from "@/dashboard/use-live-dashboard";
@@ -18,9 +20,16 @@ export function LiveDashboard({
   const view = useLiveDashboard(binanceWsUrl, evaluation);
   useEvaluationRefresh();
   return (
-    <div className="flex flex-col gap-6">
-      {view.featured && <FeaturedCard card={view.featured} />}
-      <CoinGrid cards={view.grid.cards} />
-    </div>
+    <>
+      <DashboardLayout connection={view.connection}>
+        <div className="flex flex-col gap-6">
+          {view.featured && <FeaturedCard card={view.featured} />}
+          <CoinGrid cards={view.grid.cards} />
+        </div>
+      </DashboardLayout>
+      <ReconnectingToast
+        reconnecting={view.connection.status === "reconnecting"}
+      />
+    </>
   );
 }

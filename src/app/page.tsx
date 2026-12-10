@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CoinGrid } from "@/components/coin-grid";
+import { DashboardLayout } from "@/components/dashboard-layout";
 import { LiveDashboard } from "@/components/live-dashboard";
 import { binanceWsUrl } from "@/config";
 import { loadEvaluation } from "@/server/evaluation";
@@ -8,27 +9,20 @@ import { trackedCoins } from "@/tracked-coins";
 
 export default function DashboardPage() {
   return (
-    <>
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-screen-2xl items-center px-4 py-4 sm:px-6">
-          <h1 className="text-lg font-semibold tracking-tight">crypto-dash</h1>
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6">
-        <Suspense
-          fallback={
-            <CoinGrid
-              cards={trackedCoins.map((coin) => ({
-                coin,
-                data: { state: "loading" },
-              }))}
-            />
-          }
-        >
-          <RequestTimeDashboard />
-        </Suspense>
-      </main>
-    </>
+    <Suspense
+      fallback={
+        <DashboardLayout connection={{ status: "live", dimmed: false }}>
+          <CoinGrid
+            cards={trackedCoins.map((coin) => ({
+              coin,
+              data: { state: "loading" },
+            }))}
+          />
+        </DashboardLayout>
+      }
+    >
+      <RequestTimeDashboard />
+    </Suspense>
   );
 }
 
