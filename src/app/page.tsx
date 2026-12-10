@@ -1,4 +1,8 @@
-import { CoinCard } from "@/components/coin-card";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { CoinGrid } from "@/components/coin-grid";
+import { LiveDashboard } from "@/components/live-dashboard";
+import { binanceWsUrl } from "@/config";
 import { trackedCoins } from "@/tracked-coins";
 
 export default function DashboardPage() {
@@ -10,17 +14,25 @@ export default function DashboardPage() {
         </div>
       </header>
       <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6">
-        <ul
-          aria-label="Coin Cards"
-          className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+        <Suspense
+          fallback={
+            <CoinGrid
+              cards={trackedCoins.map((coin) => ({
+                coin,
+                data: { state: "loading" },
+              }))}
+            />
+          }
         >
-          {trackedCoins.map((coin) => (
-            <li key={coin.ticker}>
-              <CoinCard coin={coin} />
-            </li>
-          ))}
-        </ul>
+          <RequestTimeDashboard />
+        </Suspense>
       </main>
     </>
   );
+}
+
+/** Reads configuration per request, so one build can run anywhere. */
+async function RequestTimeDashboard() {
+  await connection();
+  return <LiveDashboard binanceWsUrl={binanceWsUrl()} />;
 }
