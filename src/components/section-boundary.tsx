@@ -11,15 +11,21 @@ import { useSyncExternalStore, type ReactNode } from "react";
  */
 export function SectionBoundary({
   section,
+  faultSwitch = false,
   children,
 }: {
   /** The section's name, as the notice shows it, e.g. "Featured Card". */
   section: string;
+  /**
+   * Whether the test-only fault switch can crash this section: only when
+   * the server runs for end-to-end tests, so it is inert in production.
+   */
+  faultSwitch?: boolean;
   children: ReactNode;
 }) {
   return (
     <Boundary section={section}>
-      <InjectedFault section={section} />
+      {faultSwitch && <InjectedFault section={section} />}
       {children}
     </Boundary>
   );
@@ -54,8 +60,8 @@ const subscribeToNothing = () => () => {};
 /**
  * Test-only fault switch: the section named by `window.__cryptoDashFault`
  * throws as it renders in the browser, so end-to-end tests can crash a
- * section on purpose (e2e/section-errors.spec.ts). Nothing sets it outside
- * tests.
+ * section on purpose (e2e/section-errors.spec.ts). It is rendered only when
+ * the server runs with `E2E=1`.
  */
 function InjectedFault({ section }: { section: string }) {
   const fault = useSyncExternalStore(
