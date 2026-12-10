@@ -5,7 +5,7 @@ import {
   DEFAULT_CANDLE_INTERVAL,
   type CandleInterval,
 } from "@/dashboard/candle-interval";
-import type { Ticker, TrackedCoin } from "@/tracked-coins";
+import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 /**
  * The Featured Card's Candle chart: the last 24 hours of Candles, oldest
@@ -45,7 +45,11 @@ export type FeaturedChart = {
   evaluated(sameCoin: boolean): void;
   setInterval(interval: CandleInterval): boolean;
   /** A live Candle from the `@kline_<interval>` stream. */
-  receive(symbol: string, interval: string, candle: Candle): boolean;
+  receive(
+    symbol: CoinSymbol,
+    interval: CandleInterval,
+    candle: Candle,
+  ): boolean;
   loaded(request: CandleHistoryRequest, candles: readonly Candle[] | null): boolean;
 };
 

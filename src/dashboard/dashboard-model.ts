@@ -6,9 +6,12 @@
  * from here.
  */
 import {
+  candleStream,
   readBinanceMessage,
+  statsStream,
   type Candle,
   type Stats24h,
+  type StreamName,
 } from "@/dashboard/binance-message";
 import {
   DEFAULT_CANDLE_INTERVAL,
@@ -108,7 +111,7 @@ export type DashboardView = {
    * The Binance streams the socket should carry, by their wire names: every
    * Tracked Coin's `@ticker` and the Featured Coin's `@kline_<interval>`.
    */
-  streams: readonly string[];
+  streams: readonly StreamName[];
   /**
    * The Candle history to fetch from our server and hand back with
    * `candleHistoryLoaded`: for a chart that is loading, or fresh history to
@@ -210,12 +213,9 @@ export function createDashboardModel({
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
   const missingAt = clock.now() + MISSING_AFTER_MS;
-  const trackedSymbols = new Set<string>(coins.map((coin) => coin.symbol));
-  const tickerStreams = coins.map(
-    (coin) => `${coin.symbol.toLowerCase()}@ticker`,
-  );
+  const statsStreams = coins.map((coin) => statsStream(coin.symbol));
   /** The latest 24h stats from the live @ticker stream, by Symbol. */
-  const liveStats = new Map<string, Stats24h>();
+  const liveStats = new Map<CoinSymbol, Stats24h>();
   /** The latest evaluation; its 24h stats snapshot stands in for live data. */
   let latest = evaluation;
   let waitedTooLong = false;
@@ -277,10 +277,8 @@ export function createDashboardModel({
       connection: { status, dimmed: status !== "live" },
       socket: connection.socket(),
       streams: [
-        ...tickerStreams,
-        ...(featured
-          ? [`${featured.symbol.toLowerCase()}@kline_${chart.interval()}`]
-          : []),
+        ...statsStreams,
+        ...(featured ? [candleStream(featured.symbol, chart.interval())] : []),
       ],
       candleHistoryRequest: chart.request(),
     };
@@ -297,10 +295,6 @@ export function createDashboardModel({
           logUnreadable(raw, message.reason);
           return;
         case "stats24h":
-          if (!trackedSymbols.has(message.symbol)) {
-            logUnreadable(raw, `${message.symbol} is not a Tracked Coin`);
-            return;
-          }
           liveStats.set(message.symbol, message.stats);
           grid.noticeData();
           changed();

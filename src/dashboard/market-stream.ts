@@ -1,3 +1,5 @@
+import type { StreamName } from "@/dashboard/binance-message";
+
 /** One open combined-stream socket to Binance. */
 export type MarketStream = {
   /**
@@ -5,7 +7,7 @@ export type MarketStream = {
    * unsubscribes with Binance's SUBSCRIBE and UNSUBSCRIBE messages, on the
    * same connection.
    */
-  setStreams(streams: readonly string[]): void;
+  setStreams(streams: readonly StreamName[]): void;
   /** Closes the socket; once called, it reports nothing more. */
   close(): void;
 };
@@ -25,7 +27,7 @@ export function openMarketStream({
   /** Binance's WebSocket base URL, e.g. `wss://data-stream.binance.vision`. */
   baseUrl: string;
   /** The streams to carry, by their wire names, e.g. `btcusdt@ticker`. */
-  streams: readonly string[];
+  streams: readonly StreamName[];
   onMessage: (raw: string) => void;
   onOpen: () => void;
   /** The socket closed, errored or failed to open; may be told twice. */
@@ -51,7 +53,7 @@ export function openMarketStream({
     carried = new Set(wanted);
   }
 
-  function send(method: "SUBSCRIBE" | "UNSUBSCRIBE", params: string[]) {
+  function send(method: "SUBSCRIBE" | "UNSUBSCRIBE", params: StreamName[]) {
     socket.send(JSON.stringify({ method, params, id: ++requestId }));
   }
 

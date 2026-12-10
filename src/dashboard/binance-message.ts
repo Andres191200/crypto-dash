@@ -1,9 +1,39 @@
 /**
  * Reading raw messages from Binance's combined-stream WebSocket, and its
- * REST 24h stats and Candles. Every message is checked against the wire shape we
- * rely on, so an upstream format change is discarded instead of breaking
- * the dashboard.
+ * REST 24h stats and Candles. Every message is checked against the wire
+ * shape we rely on, so an upstream format change is discarded instead of
+ * breaking the dashboard.
  */
+import {
+  isCandleInterval,
+  type CandleInterval,
+} from "@/dashboard/candle-interval";
+import { isCoinSymbol, type CoinSymbol } from "@/tracked-coins";
+
+/**
+ * A Binance stream, by its wire name: a Symbol's `@ticker` (its 24h stats)
+ * or its `@kline_<interval>` (its Candles at an interval).
+ */
+export type StreamName =
+  | `${Lowercase<CoinSymbol>}@ticker`
+  | `${Lowercase<CoinSymbol>}@kline_${CandleInterval}`;
+
+/** The stream of a Symbol's 24h stats, e.g. `btcusdt@ticker`. */
+export function statsStream(symbol: CoinSymbol): StreamName {
+  return `${lowercase(symbol)}@ticker`;
+}
+
+/** The stream of a Symbol's Candles at an interval, e.g. `solusdt@kline_15m`. */
+export function candleStream(
+  symbol: CoinSymbol,
+  interval: CandleInterval,
+): StreamName {
+  return `${lowercase(symbol)}@kline_${interval}`;
+}
+
+function lowercase<S extends string>(text: S): Lowercase<S> {
+  return text.toLowerCase() as Lowercase<S>;
+}
 
 /**
  * The 24h stats of one Symbol over the rolling 24 hours ending now, as
@@ -35,13 +65,12 @@ export type Candle = {
 };
 
 export type BinanceMessage =
-  | { kind: "stats24h"; symbol: string; stats: Stats24h }
+  | { kind: "stats24h"; symbol: CoinSymbol; stats: Stats24h }
   /** A Candle as it stands now; `closed` once its interval has ended. */
   | {
       kind: "candle";
-      symbol: string;
-      /** The Candle interval, in Binance's notation, e.g. `15m`. */
-      interval: string;
+      symbol: CoinSymbol;
+      interval: CandleInterval;
       candle: Candle;
       closed: boolean;
     }
@@ -99,6 +128,10 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
   ) {
     return unreadable("@kline message with missing or malformed fields");
   }
+  if (!isCoinSymbol(symbol)) return notTracked(symbol);
+  if (!isCandleInterval(interval)) {
+    return unreadable(`${interval} is not a Candle interval`);
+  }
   return {
     kind: "candle",
     symbol,
@@ -120,6 +153,7 @@ function readStats24h(data: Record<string, unknown>): BinanceMessage {
   if (typeof symbol !== "string" || stats === null) {
     return unreadable("@ticker message with missing or malformed fields");
   }
+  if (!isCoinSymbol(symbol)) return notTracked(symbol);
   return { kind: "stats24h", symbol, stats };
 }
 
@@ -185,4 +219,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function unreadable(reason: string): BinanceMessage {
   return { kind: "unreadable", reason };
+}
+
+/** Market data for a Symbol the dashboard never subscribes to. */
+function notTracked(symbol: string): BinanceMessage {
+  return unreadable(`${symbol} is not a Tracked Coin`);
 }

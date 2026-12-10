@@ -59,3 +59,8 @@ export type TrackedCoin = {
 export const trackedCoins: readonly TrackedCoin[] = configuredCoins.map(
   (coin) => ({ ...coin, symbol: `${coin.ticker}${QUOTE_ASSET}` }),
 );
+
+/** Whether `value` is a Tracked Coin's Symbol, e.g. read off the wire. */
+export function isCoinSymbol(value: unknown): value is CoinSymbol {
+  return trackedCoins.some((coin) => coin.symbol === value);
+}
