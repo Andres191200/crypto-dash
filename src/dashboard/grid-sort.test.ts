@@ -407,6 +407,29 @@ describe("when the order updates", () => {
     expect(gridTickers(model)).toEqual(before);
   });
 
+  test("a live sort opened with no data yet re-sorts within a second of coins first getting data, then holds for 60 s", () => {
+    const { model, pass } = newDashboard({ evaluation: null, query: byChange });
+    pass(3_000);
+
+    model.receive(
+      tickerMessage("BTCUSDT", { changePercent: "1.000", quoteVolume: "1.0" }),
+    );
+    model.receive(dogeSurges);
+    pass(1_000);
+
+    expect(gridTickers(model).slice(0, 2)).toEqual(["DOGE", "BTC"]);
+
+    // A coin that already had data rises: the order holds as usual.
+    model.receive(
+      tickerMessage("BTCUSDT", { changePercent: "20.000", quoteVolume: "1.0" }),
+    );
+    pass(58_999);
+    expect(gridTickers(model)[0]).toBe("DOGE");
+
+    pass(1);
+    expect(gridTickers(model)[0]).toBe("BTC");
+  });
+
   test("after a re-sort, the new order holds for another 60 s", () => {
     const { model, pass } = newDashboard({ query: byChange });
     pass(60_000);

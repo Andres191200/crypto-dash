@@ -295,6 +295,12 @@ const STALLED_AFTER_MS = 10_000;
  * and holds its order in between, so cards don't jump while being read.
  */
 const RESORT_EVERY_MS = 60_000;
+/**
+ * Sorted by a live value while some coins had no data yet, e.g. a shared
+ * link opened without an evaluation, the grid re-sorts this soon after
+ * they first get data, as @ticker brings it within about a second.
+ */
+const SETTLE_AFTER_MS = 1_000;
 
 export function createDashboardModel({
   coins,
@@ -367,6 +373,16 @@ export function createDashboardModel({
   let order = sorted(coins);
   /** When `order` was last sorted. */
   let sortedAt = clock.now();
+  /**
+   * The coins that had no value to sort by when `order` was sorted by a
+   * live criterion, and so went last.
+   */
+  let sortedWithoutData = coinsWithoutSortValue();
+  /**
+   * Whether one of those has data now: the order is not settled, so it
+   * re-sorts soon rather than holding for the full minute.
+   */
+  let unsettled = false;
   takeCandleHistory();
   let current = render();
   const listeners = new Set<() => void>();
@@ -495,6 +511,8 @@ export function createDashboardModel({
   function resort(): boolean {
     const next = sorted(coins);
     sortedAt = clock.now();
+    sortedWithoutData = coinsWithoutSortValue();
+    unsettled = false;
     if (next.every((coin, i) => coin === order[i])) return false;
     order = next;
     return true;
@@ -502,9 +520,22 @@ export function createDashboardModel({
 
   /** When the grid next re-sorts on its own; `null` if it never does. */
   function resortAt(): number | null {
-    return query.sort === "change" || query.sort === "volume"
-      ? sortedAt + RESORT_EVERY_MS
-      : null;
+    if (!sortsByLiveValue()) return null;
+    return sortedAt + (unsettled ? SETTLE_AFTER_MS : RESORT_EVERY_MS);
+  }
+
+  function sortsByLiveValue(): boolean {
+    return query.sort === "change" || query.sort === "volume";
+  }
+
+  /** The coins with no value yet for a live sort to sort by. */
+  function coinsWithoutSortValue(): TrackedCoin[] {
+    return sortsByLiveValue() ? coins.filter((coin) => !tickerOf(coin)) : [];
+  }
+
+  /** Coins that went last for lack of data have it now: settle soon. */
+  function noticeFirstData() {
+    if (sortedWithoutData.some((coin) => tickerOf(coin))) unsettled = true;
   }
 
   /**
@@ -574,6 +605,7 @@ export function createDashboardModel({
             return;
           }
           tickers.set(message.symbol, message.ticker);
+          noticeFirstData();
           changed();
           return;
         case "candle": {
@@ -616,6 +648,7 @@ export function createDashboardModel({
       if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
       const previous = featuredCoin();
       latest = evaluation;
+      noticeFirstData();
       const sameCoin = featuredCoin() === previous;
       if (sameCoin && chart.state === "present") {
         // The chart the Featured Coin already has stays, live Candles and
