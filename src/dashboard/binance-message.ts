@@ -84,20 +84,18 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
     return unreadable("@kline message without a Symbol or Candle");
   }
   const { t: openTime, i: interval, x: closed } = kline;
-  const open = decimal(kline.o);
-  const high = decimal(kline.h);
-  const low = decimal(kline.l);
-  const close = decimal(kline.c);
-  const volume = decimal(kline.v);
+  const values = decimals({
+    open: kline.o,
+    high: kline.h,
+    low: kline.l,
+    close: kline.c,
+    volume: kline.v,
+  });
   if (
     typeof openTime !== "number" ||
     typeof interval !== "string" ||
     typeof closed !== "boolean" ||
-    open === null ||
-    high === null ||
-    low === null ||
-    close === null ||
-    volume === null
+    values === null
   ) {
     return unreadable("@kline message with missing or malformed fields");
   }
@@ -105,33 +103,24 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
     kind: "candle",
     symbol,
     interval,
-    candle: { openTime, open, high, low, close, volume },
+    candle: { openTime, ...values },
     closed,
   };
 }
 
 function readStats24h(data: Record<string, unknown>): BinanceMessage {
   const symbol = data.s;
-  const lastPrice = decimal(data.c);
-  const changePercent = decimal(data.P);
-  const high = decimal(data.h);
-  const low = decimal(data.l);
-  const quoteVolume = decimal(data.q);
-  if (
-    typeof symbol !== "string" ||
-    lastPrice === null ||
-    changePercent === null ||
-    high === null ||
-    low === null ||
-    quoteVolume === null
-  ) {
+  const stats = decimals({
+    lastPrice: data.c,
+    changePercent: data.P,
+    high: data.h,
+    low: data.l,
+    quoteVolume: data.q,
+  });
+  if (typeof symbol !== "string" || stats === null) {
     return unreadable("@ticker message with missing or malformed fields");
   }
-  return {
-    kind: "stats24h",
-    symbol,
-    stats: { lastPrice, changePercent, high, low, quoteVolume },
-  };
+  return { kind: "stats24h", symbol, stats };
 }
 
 /**
@@ -140,21 +129,13 @@ function readStats24h(data: Record<string, unknown>): BinanceMessage {
  */
 export function readStats24hResponse(body: unknown): Stats24h | null {
   if (!isRecord(body)) return null;
-  const lastPrice = decimal(body.lastPrice);
-  const changePercent = decimal(body.priceChangePercent);
-  const high = decimal(body.highPrice);
-  const low = decimal(body.lowPrice);
-  const quoteVolume = decimal(body.quoteVolume);
-  if (
-    lastPrice === null ||
-    changePercent === null ||
-    high === null ||
-    low === null ||
-    quoteVolume === null
-  ) {
-    return null;
-  }
-  return { lastPrice, changePercent, high, low, quoteVolume };
+  return decimals({
+    lastPrice: body.lastPrice,
+    changePercent: body.priceChangePercent,
+    high: body.highPrice,
+    low: body.lowPrice,
+    quoteVolume: body.quoteVolume,
+  });
 }
 
 /**
@@ -168,21 +149,28 @@ export function readCandlesResponse(body: unknown): Candle[] | null {
   const candles: Candle[] = [];
   for (const kline of body) {
     if (!Array.isArray(kline)) return null;
-    const [openTime, ...fields] = kline;
-    const [open, high, low, close, volume] = fields.slice(0, 5).map(decimal);
-    if (
-      typeof openTime !== "number" ||
-      open == null ||
-      high == null ||
-      low == null ||
-      close == null ||
-      volume == null
-    ) {
-      return null;
-    }
-    candles.push({ openTime, open, high, low, close, volume });
+    const [openTime, open, high, low, close, volume] = kline;
+    const values = decimals({ open, high, low, close, volume });
+    if (typeof openTime !== "number" || values === null) return null;
+    candles.push({ openTime, ...values });
   }
   return candles;
+}
+
+/**
+ * Reads named fields that Binance sends as decimal strings, e.g. prices and
+ * volumes; `null` when any is missing or malformed.
+ */
+function decimals<Name extends string>(
+  fields: Record<Name, unknown>,
+): Record<Name, number> | null {
+  const values = {} as Record<Name, number>;
+  for (const name of Object.keys(fields) as Name[]) {
+    const value = decimal(fields[name]);
+    if (value === null) return null;
+    values[name] = value;
+  }
+  return values;
 }
 
 /** Binance sends prices and volumes as decimal strings, e.g. `"47432.18"`. */
