@@ -38,7 +38,10 @@ export const redDay: Record<string, TickerFields> = Object.fromEntries(
   ALL_SYMBOLS.map((symbol) => [symbol, ticker("10.00000000", "-1.500")]),
 );
 
-/** A market where SOL is the top gainer and a few others are up too. */
+/**
+ * A market where SOL, up the most, is the Featured Coin, and a few others
+ * are up too.
+ */
 export const solLeads: Record<string, TickerFields> = {
   ...redDay,
   BTCUSDT: ticker("47432.18000000", "1.204"),
