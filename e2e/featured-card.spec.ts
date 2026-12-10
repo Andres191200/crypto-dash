@@ -1,5 +1,12 @@
 import type { TickerFields } from "./fake-binance";
-import { coinCard, expect, featuredCard, stat, test } from "./fixtures";
+import {
+  coinCard,
+  expect,
+  featuredCard,
+  resetEvaluation,
+  stat,
+  test,
+} from "./fixtures";
 
 /** A 24-hour ticker for a coin trading around `price` with a 24h Change. */
 function ticker(price: string, changePercent: string): TickerFields {
@@ -150,4 +157,112 @@ test("a red day renders no Featured Card and all 16 Coin Cards", async ({
     "-1.50%",
   );
   await expect(featuredCard(page)).toHaveCount(0);
+});
+
+/** Later in the day: SOL has cooled off and DOGE leads. */
+const dogeLeads: Record<string, TickerFields> = {
+  ...solLeads,
+  SOLUSDT: ticker("133.50000000", "1.400"),
+  DOGEUSDT: ticker("0.18120000", "9.600"),
+};
+
+test("the evaluation is shared: a reload is served from the server's cache", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  await page.goto("/");
+  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+
+  fakeBinance.setTickers(dogeLeads);
+  await page.reload();
+
+  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+  expect(fakeBinance.tickerRequests).toHaveLength(16);
+});
+
+test("a Symbol that fails is left out of the evaluation, which is not cached", async ({
+  page,
+  fakeBinance,
+}) => {
+  // SOLUSDT answers 400 "Invalid symbol.", like a delisted Symbol.
+  const withoutSol = { ...solLeads };
+  delete withoutSol.SOLUSDT;
+  fakeBinance.setTickers(withoutSol);
+  await page.goto("/");
+
+  await expect(featuredCard(page).getByRole("heading")).toHaveText(
+    "Dogecoin DOGE",
+  );
+  // SOL's Coin Card waits for the stream.
+  await expect(stat(coinCard(page, "Solana SOL"), "Price")).toHaveText(
+    "Loading",
+  );
+
+  fakeBinance.setTickers(solLeads);
+  await page.reload();
+
+  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+});
+
+test("with Binance unreachable there is no evaluation, and that is not cached", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setRestUnreachable(true);
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("list", { name: "Coin Cards" }).getByRole("listitem"),
+  ).toHaveCount(16);
+  await expect(featuredCard(page)).toHaveCount(0);
+
+  fakeBinance.setRestUnreachable(false);
+  fakeBinance.setTickers(solLeads);
+  await page.reload();
+
+  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+});
+
+test("an open tab picks up a new evaluation without a reload", async ({
+  page,
+  request,
+  fakeBinance,
+}) => {
+  await page.clock.install();
+  fakeBinance.setTickers(solLeads);
+  await page.goto("/");
+  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+
+  // The next evaluation finds DOGE leading.
+  fakeBinance.setTickers(dogeLeads);
+  await resetEvaluation(request);
+  await page.clock.runFor("05:00");
+
+  await expect(featuredCard(page).getByRole("heading")).toHaveText(
+    "Dogecoin DOGE",
+  );
+  // The previous Featured Coin is back in its place in the grid.
+  await expect(
+    page
+      .getByRole("list", { name: "Coin Cards" })
+      .getByRole("listitem")
+      .getByRole("heading", { level: 2 }),
+  ).toHaveText([
+    "Bitcoin BTC",
+    "Ethereum ETH",
+    "BNB BNB",
+    "Solana SOL",
+    "XRP XRP",
+    "Cardano ADA",
+    "TRON TRX",
+    "Avalanche AVAX",
+    "Chainlink LINK",
+    "Polkadot DOT",
+    "Litecoin LTC",
+    "Sui SUI",
+    "NEAR Protocol NEAR",
+    "Cosmos ATOM",
+    "Uniswap UNI",
+  ]);
 });
