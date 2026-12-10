@@ -49,6 +49,7 @@ const redDay: Evaluation = {
     ATOMUSDT: stats(-1.8, 90_000_000),
     UNIUSDT: stats(-0.3, 130_000_000),
   },
+  candles: null,
 };
 
 function newDashboard({

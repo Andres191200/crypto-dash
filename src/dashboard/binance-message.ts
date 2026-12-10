@@ -1,6 +1,6 @@
 /**
  * Reading raw messages from Binance's combined-stream WebSocket, and its
- * REST 24-hour ticker. Every message is checked against the wire shape we
+ * REST 24-hour ticker and Candles. Every message is checked against the wire shape we
  * rely on, so an upstream format change is discarded instead of breaking
  * the dashboard.
  */
@@ -16,8 +16,30 @@ export type Ticker24h = {
   quoteVolume: number;
 };
 
+/**
+ * One Candle of a Symbol: its open, high, low and close over one interval,
+ * as numbers. "Kline" is only Binance's wire name for it.
+ */
+export type Candle = {
+  /** When the Candle's interval starts, epoch ms; it identifies the Candle. */
+  openTime: number;
+  open: number;
+  high: number;
+  low: number;
+  close: number;
+};
+
 export type BinanceMessage =
   | { kind: "ticker"; symbol: string; ticker: Ticker24h }
+  /** A Candle as it stands now; `closed` once its interval has ended. */
+  | {
+      kind: "candle";
+      symbol: string;
+      /** The Candle interval, in Binance's notation, e.g. `15m`. */
+      interval: string;
+      candle: Candle;
+      closed: boolean;
+    }
   /** A frame that is not market data, such as a SUBSCRIBE response. */
   | { kind: "ignored" }
   | { kind: "unreadable"; reason: string };
@@ -46,7 +68,39 @@ export function readBinanceMessage(raw: string): BinanceMessage {
   if (data.e === "serverShutdown") return { kind: "ignored" };
 
   if (data.e === "24hrTicker") return readTicker(data);
+  if (data.e === "kline") return readCandle(data);
   return unreadable(`unexpected event ${JSON.stringify(data.e)}`);
+}
+
+/** A `@kline_<interval>` message: the Candle is in `k`. */
+function readCandle(data: Record<string, unknown>): BinanceMessage {
+  const { s: symbol, k: kline } = data;
+  if (typeof symbol !== "string" || !isRecord(kline)) {
+    return unreadable("@kline message without a Symbol or Candle");
+  }
+  const { t: openTime, i: interval, x: closed } = kline;
+  const open = decimal(kline.o);
+  const high = decimal(kline.h);
+  const low = decimal(kline.l);
+  const close = decimal(kline.c);
+  if (
+    typeof openTime !== "number" ||
+    typeof interval !== "string" ||
+    typeof closed !== "boolean" ||
+    open === null ||
+    high === null ||
+    low === null ||
+    close === null
+  ) {
+    return unreadable("@kline message with missing or malformed fields");
+  }
+  return {
+    kind: "candle",
+    symbol,
+    interval,
+    candle: { openTime, open, high, low, close },
+    closed,
+  };
 }
 
 function readTicker(data: Record<string, unknown>): BinanceMessage {
@@ -94,6 +148,32 @@ export function readTicker24hResponse(body: unknown): Ticker24h | null {
     return null;
   }
   return { lastPrice, changePercent, high, low, quoteVolume };
+}
+
+/**
+ * Reads the body of a REST `GET /api/v3/klines` response, oldest Candle
+ * first; `null` when it doesn't have the shape we rely on. Each kline is a
+ * positional array: `[openTime, "open", "high", "low", "close", ...]`.
+ */
+export function readCandlesResponse(body: unknown): Candle[] | null {
+  if (!Array.isArray(body)) return null;
+  const candles: Candle[] = [];
+  for (const kline of body) {
+    if (!Array.isArray(kline)) return null;
+    const [openTime, ...prices] = kline;
+    const [open, high, low, close] = prices.slice(0, 4).map(decimal);
+    if (
+      typeof openTime !== "number" ||
+      open == null ||
+      high == null ||
+      low == null ||
+      close == null
+    ) {
+      return null;
+    }
+    candles.push({ openTime, open, high, low, close });
+  }
+  return candles;
 }
 
 /** Binance sends prices and volumes as decimal strings, e.g. `"47432.18"`. */

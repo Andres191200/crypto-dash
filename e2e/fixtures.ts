@@ -39,6 +39,11 @@ export function featuredCard(page: Page): Locator {
   return page.getByRole("region", { name: "Featured Card" });
 }
 
+/** The Featured Card's Candle chart. */
+export function candleChart(page: Page): Locator {
+  return featuredCard(page).getByRole("figure", { name: /Candle chart/ });
+}
+
 /** The Coin Card of the coin whose card heading reads e.g. "Solana SOL". */
 export function coinCard(page: Page, heading: string): Locator {
   return page

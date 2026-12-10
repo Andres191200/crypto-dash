@@ -112,6 +112,7 @@ describe("the Featured Card", () => {
         quoteVolume: 1180543210.55,
       },
     },
+    candles: null,
   };
 
   test("presents the evaluated Featured Coin with its stats and evaluation time", () => {
@@ -120,6 +121,7 @@ describe("the Featured Card", () => {
     expect(model.view().featured).toEqual({
       coin: expect.objectContaining({ ticker: "SOL", name: "Solana" }),
       featuredSince: EVALUATED_AT,
+      chart: { state: "unavailable" },
       data: {
         state: "present",
         stats: {
@@ -158,6 +160,7 @@ describe("the Featured Card", () => {
       featured: null,
       evaluatedAt: EVALUATED_AT,
       tickers: { BTCUSDT: solFeatured.tickers.BTCUSDT },
+      candles: null,
     });
 
     expect(model.view().featured).toBeNull();
@@ -212,6 +215,7 @@ describe("a new evaluation", () => {
         quoteVolume: 1180543210.55,
       },
     },
+    candles: null,
   };
   const halfAnHourLater = EVALUATED_AT + 30 * 60_000;
   const dogeFeatured: Evaluation = {
@@ -233,6 +237,7 @@ describe("a new evaluation", () => {
         quoteVolume: 803200000,
       },
     },
+    candles: null,
   };
 
   test("features its coin, and the previous Featured Coin returns to its place in the grid", () => {
@@ -259,6 +264,7 @@ describe("a new evaluation", () => {
       featured: null,
       evaluatedAt: halfAnHourLater,
       tickers: {},
+      candles: null,
     });
 
     expect(model.view().featured).toBeNull();
