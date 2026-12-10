@@ -24,7 +24,7 @@ export function CoinGrid({
   return (
     <ul
       aria-label="Coin Cards"
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+      className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5"
     >
       {shown.map((card) => (
         <li
