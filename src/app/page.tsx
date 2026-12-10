@@ -13,10 +13,13 @@ export default function DashboardPage() {
       fallback={
         <DashboardLayout connection={{ status: "live", dimmed: false }}>
           <CoinGrid
-            cards={trackedCoins.map((coin) => ({
-              coin,
-              data: { state: "loading" },
-            }))}
+            grid={{
+              cards: trackedCoins.map((coin) => ({
+                coin,
+                data: { state: "loading" },
+              })),
+              emptyMessage: null,
+            }}
           />
         </DashboardLayout>
       }
