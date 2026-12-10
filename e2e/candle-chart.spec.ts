@@ -69,6 +69,9 @@ test("when the Candle history fails, the Featured Card shows its stats with Char
   await expect(candleChart(page)).toHaveCount(0);
   await expect(stat(featured, "Price")).toHaveText("142.37 USDT");
   await expect(stat(featured, "24h Change")).toHaveText("+7.81%");
+  // The market is evaluated once, even though the result is not cached.
+  expect(fakeBinance.tickerRequests).toHaveLength(16);
+  expect(fakeBinance.candleRequests).toEqual(["SOLUSDT"]);
 
   fakeBinance.setCandleHistoryFails(false);
   await page.reload();
