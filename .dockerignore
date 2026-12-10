@@ -1,0 +1,14 @@
+.git
+.github
+.next
+node_modules
+test-results
+playwright-report
+blob-report
+coverage
+*.tsbuildinfo
+next-env.d.ts
+.env*
+.claude
+Dockerfile
+.dockerignore

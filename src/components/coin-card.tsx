@@ -1,0 +1,180 @@
+import type { ReactNode } from "react";
+import { Skeleton } from "@/components/skeleton";
+import type { CardData, CoinCardView, CoinStats } from "@/dashboard/dashboard-model";
+import { QUOTE_ASSET, type TrackedCoin } from "@/tracked-coins";
+
+const changeColor: Record<CoinStats["direction"], string> = {
+  up: "text-up",
+  down: "text-down",
+  flat: "text-muted",
+};
+
+/** The colour of a card's 24h Change: green up, red down. */
+export function changeClassName(data: CardData): string {
+  return data.state === "present" ? changeColor[data.stats.direction] : "";
+}
+
+/** The compact card showing one Tracked Coin's 24-hour stats. */
+export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
+  const stats = data.state === "present" ? data.stats : null;
+
+  return (
+    <article className="flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+      <div className="flex items-center gap-3">
+        <CoinLogo coin={coin} className="size-8" />
+        <CoinHeading
+          coin={coin}
+          className="flex min-w-0 flex-1 items-baseline gap-2"
+          nameClassName="truncate font-medium"
+          tickerClassName="ml-auto font-mono text-xs text-muted"
+        />
+      </div>
+
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm tabular-nums">
+        <div className="col-span-2 flex items-start justify-between gap-3">
+          <Stat
+            label="Price"
+            data={data}
+            skeleton="w-28"
+            className="flex min-w-0 flex-col gap-1"
+            valueClassName="h-7 text-xl leading-7 font-medium"
+          >
+            {stats?.price} <QuoteAsset />
+          </Stat>
+          <Stat
+            label="24h Change"
+            data={data}
+            skeleton="w-14"
+            className="flex flex-col items-end gap-1"
+            valueClassName={`h-5 leading-5 font-medium ${changeClassName(data)}`}
+          >
+            {stats?.change}
+          </Stat>
+        </div>
+        <Stat
+          label="24h High"
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.high}
+        </Stat>
+        <Stat
+          label="24h Low"
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.low}
+        </Stat>
+        <Stat
+          label="24h Volume"
+          data={data}
+          skeleton="w-20"
+          className="col-span-2 flex items-center justify-between gap-1"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.volume} <QuoteAsset />
+        </Stat>
+      </dl>
+    </article>
+  );
+}
+
+/** A Tracked Coin's branded logo, sized by `className`. */
+export function CoinLogo({
+  coin,
+  className,
+}: {
+  coin: TrackedCoin;
+  className: string;
+}) {
+  return (
+    <span
+      role="img"
+      aria-label={`${coin.name} logo`}
+      className={`shrink-0 [&>svg]:size-full ${className}`}
+      // Trusted markup from @web3icons/core, bundled at build time.
+      dangerouslySetInnerHTML={{ __html: coin.logo }}
+    />
+  );
+}
+
+/** A card's heading: the coin's name and ticker, e.g. "Solana SOL". */
+export function CoinHeading({
+  coin,
+  className,
+  nameClassName,
+  tickerClassName,
+}: {
+  coin: TrackedCoin;
+  className: string;
+  nameClassName: string;
+  tickerClassName: string;
+}) {
+  return (
+    <h2 className={className}>
+      <span className={nameClassName}>{coin.name}</span>{" "}
+      <span className={tickerClassName}>{coin.ticker}</span>
+    </h2>
+  );
+}
+
+/** One labelled stat of a card, in a `<dl>`. */
+export function Stat({
+  label,
+  data,
+  skeleton,
+  className = "flex flex-col gap-1",
+  valueClassName,
+  children,
+}: {
+  label: string;
+  data: CardData;
+  /** The skeleton's width, sized like the value it stands in for. */
+  skeleton: string;
+  className?: string;
+  valueClassName: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={valueClassName}>
+        <StatValue data={data} skeleton={skeleton}>
+          {children}
+        </StatValue>
+      </dd>
+    </div>
+  );
+}
+
+/** One stat: a skeleton while loading, "—" when missing, else the value. */
+export function StatValue({
+  data,
+  skeleton,
+  children,
+}: {
+  data: CardData;
+  /** The skeleton's width, sized like the value it stands in for. */
+  skeleton: string;
+  children: ReactNode;
+}) {
+  switch (data.state) {
+    case "loading":
+      return <Skeleton className={`h-full ${skeleton}`} />;
+    case "missing":
+      return (
+        <span className="text-muted">
+          <span aria-hidden>—</span>
+          <span className="sr-only">No data</span>
+        </span>
+      );
+    case "present":
+      return children;
+  }
+}
+
+export function QuoteAsset() {
+  return <span className="text-xs font-normal text-muted">{QUOTE_ASSET}</span>;
+}

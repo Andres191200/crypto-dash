@@ -1,0 +1,117 @@
+@import "tailwindcss";
+
+/* crypto-dash is dark-theme only. */
+@theme inline {
+  --color-background: #0b0d12;
+  --color-surface: #141821;
+  --color-surface-raised: #1c212c;
+  --color-border: #262c38;
+  --color-foreground: #e8eaef;
+  --color-muted: #8a93a6;
+  /* 24h Change direction. */
+  --color-up: #3dd68c;
+  --color-down: #ff6370;
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  /* Motion curves: strong ease-out for entering and exiting, strong
+     ease-in-out for moving on screen. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* State indication: a loading slot breathes, so it never reads as the
+     static "—" shown once data is known to be missing. Opacity only, on the
+     compositor, so it stays smooth while the page is still loading. */
+  --animate-skeleton: skeleton 1s linear infinite alternate;
+
+  @keyframes skeleton {
+    to {
+      opacity: 0.4;
+    }
+  }
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+}
+
+/* The Featured Card swap (src/components/featured-swap.ts) and the grid
+   re-sort glide (src/components/grid-glide.ts), both view transitions.
+   Each is occasional (an evaluation change, a visitor's sort, a live
+   re-sort at most once a minute) and keeps the reader's place: cards that
+   stay glide to their new slots, on screen, so ease-in-out. In a swap, the
+   Featured Card crossfades between coins, and a card entering or leaving
+   fades with a slight scale. */
+::view-transition-group(*) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-old(featured-card):only-child,
+::view-transition-old(*.coin-card):only-child {
+  animation: 150ms var(--ease-out) both swap-out;
+}
+
+/* Enters once the cards around it have started making room. */
+::view-transition-new(featured-card):only-child,
+::view-transition-new(*.coin-card):only-child {
+  animation: 200ms var(--ease-out) 100ms both swap-in;
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes swap-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Reduced motion: nothing moves or scales; changes still crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-name: none;
+  }
+
+  ::view-transition-old(featured-card):only-child,
+  ::view-transition-old(*.coin-card):only-child {
+    animation-name: fade-out;
+  }
+
+  ::view-transition-new(featured-card):only-child,
+  ::view-transition-new(*.coin-card):only-child {
+    animation-name: fade-in;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Sonner drops all toast motion under reduced motion, so the Reconnecting
+   toast would pop in and out. Keep its fade, same timing, without the
+   slide. Only one toast is ever shown, so it needs no stacking offset. */
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast] {
+    transform: none !important;
+    transition: opacity 400ms ease !important;
+  }
+}
