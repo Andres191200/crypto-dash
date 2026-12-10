@@ -3,6 +3,7 @@
 import { CoinGrid } from "@/components/coin-grid";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { FeaturedCard } from "@/components/featured-card";
+import { evaluateWithSwap } from "@/components/featured-swap";
 import { GridToolbar } from "@/components/grid-toolbar";
 import { ReconnectingToast } from "@/components/reconnecting-toast";
 import { SectionBoundary } from "@/components/section-boundary";
@@ -34,6 +35,8 @@ export function LiveDashboard({
     evaluation,
     query,
     candleInterval,
+    // A new Featured Coin swaps in as a view transition.
+    evaluateWithSwap,
   );
   useEvaluationRefresh();
   return (

@@ -7,15 +7,24 @@ import {
   type CandleHistoryRequest,
   type CandleInterval,
   type Clock,
+  type DashboardModel,
   type DashboardView,
   type Evaluation,
   type GridQuery,
 } from "@/dashboard/dashboard-model";
-import { evaluateWithSwap } from "@/components/featured-swap";
 import { openMarketStream, type MarketStream } from "@/dashboard/market-stream";
 import { trackedCoins } from "@/tracked-coins";
 
 const systemClock: Clock = { now: () => Date.now() };
+
+/** How a new evaluation reaches the model. */
+export type ApplyEvaluation = (
+  model: DashboardModel,
+  evaluation: Evaluation | null,
+) => void;
+
+const evaluateAtOnce: ApplyEvaluation = (model, evaluation) =>
+  model.evaluate(evaluation);
 
 function logUnreadable(raw: string, reason: string) {
   if (process.env.NODE_ENV === "development") {
@@ -27,13 +36,15 @@ function logUnreadable(raw: string, reason: string) {
  * Runs the dashboard model in the browser: feeds it the live market stream,
  * the Candle histories it asks our server for, the passage of time and the
  * visitor's query and Candle interval, and re-renders whenever its view
- * changes.
+ * changes. A re-requested evaluation is handed over with `applyEvaluation`,
+ * so the UI can animate the change; by default it applies at once.
  */
 export function useLiveDashboard(
   binanceWsUrl: string,
   evaluation: Evaluation | null,
   query: GridQuery,
   candleInterval: CandleInterval,
+  applyEvaluation: ApplyEvaluation = evaluateAtOnce,
 ): DashboardView {
   const [model] = useState(() =>
     createDashboardModel({
@@ -47,7 +58,10 @@ export function useLiveDashboard(
   );
 
   // A re-requested evaluation arrives as a new prop.
-  useEffect(() => evaluateWithSwap(model, evaluation), [model, evaluation]);
+  useEffect(
+    () => applyEvaluation(model, evaluation),
+    [model, evaluation, applyEvaluation],
+  );
 
   useEffect(() => model.setQuery(query), [model, query]);
 
