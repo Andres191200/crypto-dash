@@ -1,4 +1,5 @@
-import type { CoinSymbol, TrackedCoin } from "@/tracked-coins";
+import { readBinanceMessage, type Ticker24h } from "@/dashboard/binance-message";
+import type { TrackedCoin } from "@/tracked-coins";
 
 /** The source of time for the dashboard model; injected so tests control it. */
 export type Clock = { now(): number };
@@ -21,6 +22,7 @@ export type CoinStats = {
  */
 export type CardData =
   | { state: "loading" }
+  | { state: "missing" }
   | { state: "present"; stats: CoinStats };
 
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
@@ -32,51 +34,92 @@ export type DashboardView = {
 export type DashboardModel = {
   /** Feed one raw WebSocket message, in Binance's wire shape. */
   receive(raw: string): void;
-  /** The current view model. */
+  /** Let the model act on the passage of time, read from its clock. */
+  tick(): void;
+  /**
+   * When the view will next change on its own, so the caller can `tick()`
+   * then; `null` when nothing is due.
+   */
+  nextTickAt(): number | null;
+  /** The current view model; the same object until the view changes. */
   view(): DashboardView;
+  /** Be told whenever the view changes; returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void;
 };
 
-/** The latest 24-hour ticker of one Symbol, as numbers. */
-type Ticker24h = {
-  lastPrice: number;
-  changePercent: number;
-  high: number;
-  low: number;
-  quoteVolume: number;
-};
+/** How long a Coin Card waits for its first data before it is missing. */
+const MISSING_AFTER_MS = 15_000;
 
 export function createDashboardModel({
   coins,
+  clock,
+  logUnreadable = () => {},
 }: {
+  /** The Tracked Coins, in Default Order. */
   coins: readonly TrackedCoin[];
   clock: Clock;
+  /** Told about each discarded message that could not be read. */
+  logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
-  const tickers = new Map<CoinSymbol, Ticker24h>();
+  const missingAt = clock.now() + MISSING_AFTER_MS;
+  const trackedSymbols = new Set<string>(coins.map((coin) => coin.symbol));
+  const tickers = new Map<string, Ticker24h>();
+  let waitedTooLong = false;
+  let current = render();
+  const listeners = new Set<() => void>();
+
+  function changed() {
+    current = render();
+    for (const listener of listeners) listener();
+  }
+
+  function render(): DashboardView {
+    return {
+      grid: {
+        cards: coins.map((coin) => {
+          const ticker = tickers.get(coin.symbol);
+          const data: CardData = ticker
+            ? { state: "present", stats: formatStats(ticker) }
+            : { state: waitedTooLong ? "missing" : "loading" };
+          return { coin, data };
+        }),
+      },
+    };
+  }
 
   return {
     receive(raw) {
-      const message = JSON.parse(raw);
-      const data = message.data;
-      tickers.set(data.s, {
-        lastPrice: Number(data.c),
-        changePercent: Number(data.P),
-        high: Number(data.h),
-        low: Number(data.l),
-        quoteVolume: Number(data.q),
-      });
+      const message = readBinanceMessage(raw);
+      switch (message.kind) {
+        case "ignored":
+          return;
+        case "unreadable":
+          logUnreadable(raw, message.reason);
+          return;
+        case "ticker":
+          if (!trackedSymbols.has(message.symbol)) {
+            logUnreadable(raw, `${message.symbol} is not a Tracked Coin`);
+            return;
+          }
+          tickers.set(message.symbol, message.ticker);
+          changed();
+      }
+    },
+    tick() {
+      if (!waitedTooLong && clock.now() >= missingAt) {
+        waitedTooLong = true;
+        changed();
+      }
+    },
+    nextTickAt() {
+      return waitedTooLong ? null : missingAt;
     },
     view() {
-      return {
-        grid: {
-          cards: coins.map((coin) => {
-            const ticker = tickers.get(coin.symbol);
-            const data: CardData = ticker
-              ? { state: "present", stats: formatStats(ticker) }
-              : { state: "loading" };
-            return { coin, data };
-          }),
-        },
-      };
+      return current;
+    },
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
   };
 }

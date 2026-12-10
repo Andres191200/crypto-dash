@@ -73,9 +73,15 @@ function card(cards: readonly CoinCardView[], ticker: Ticker): CoinCardView {
   return found;
 }
 
-function newDashboard() {
+function newDashboard({
+  logUnreadable = () => {},
+}: { logUnreadable?: (raw: string) => void } = {}) {
   const time = fakeClock();
-  const model = createDashboardModel({ coins: trackedCoins, clock: time.clock });
+  const model = createDashboardModel({
+    coins: trackedCoins,
+    clock: time.clock,
+    logUnreadable,
+  });
   return { model, ...time };
 }
 
@@ -192,6 +198,157 @@ describe("Coin Card stats from @ticker messages", () => {
     expect(presentStats(model.view().grid.cards, "BTC").stats.price).toBe(
       "47,500.00",
     );
+  });
+});
+
+describe("Coin Card data states", () => {
+  test("every Coin Card is loading until its first message arrives", () => {
+    const { model } = newDashboard();
+
+    const cards = model.view().grid.cards;
+
+    expect(cards.map((c) => c.coin.ticker)).toEqual(
+      trackedCoins.map((coin) => coin.ticker),
+    );
+    expect(cards.every((c) => c.data.state === "loading")).toBe(true);
+  });
+
+  test("a Coin Card still waiting 15 s after the page loads is missing", () => {
+    const { model, advance } = newDashboard();
+    model.receive(btcTicker);
+
+    advance(14_999);
+    model.tick();
+    expect(card(model.view().grid.cards, "ETH").data.state).toBe("loading");
+
+    advance(1);
+    model.tick();
+    expect(card(model.view().grid.cards, "ETH").data.state).toBe("missing");
+    expect(card(model.view().grid.cards, "BTC").data.state).toBe("present");
+  });
+
+  test("a missing Coin Card becomes present when its data arrives late", () => {
+    const { model, advance } = newDashboard();
+    advance(20_000);
+    model.tick();
+    expect(card(model.view().grid.cards, "BTC").data.state).toBe("missing");
+
+    model.receive(btcTicker);
+
+    expect(card(model.view().grid.cards, "BTC").data.state).toBe("present");
+  });
+
+  test("the model asks to be ticked when loading Coin Cards are due to go missing", () => {
+    const { model, clock } = newDashboard();
+    const loadedAt = clock.now();
+
+    expect(model.nextTickAt()).toBe(loadedAt + 15_000);
+  });
+
+  test("the model needs no tick once every Coin Card has data or is missing", () => {
+    const { model, advance } = newDashboard();
+    advance(15_000);
+    model.tick();
+
+    expect(model.nextTickAt()).toBeNull();
+  });
+});
+
+describe("unreadable messages", () => {
+  const btcData = JSON.parse(btcTicker).data;
+
+  test.each([
+    ["text that is not JSON", "not json {"],
+    ["JSON that is not an object", "42"],
+    ["a stream message without data", JSON.stringify({ stream: "btcusdt@ticker" })],
+    [
+      "a @ticker message with a price that is not a number",
+      JSON.stringify({ stream: "btcusdt@ticker", data: { ...btcData, c: "abc" } }),
+    ],
+    [
+      "a @ticker message with a missing field",
+      JSON.stringify({ stream: "btcusdt@ticker", data: { ...btcData, q: undefined } }),
+    ],
+    [
+      "a @ticker message for a Symbol that is not tracked",
+      JSON.stringify({ stream: "foousdt@ticker", data: { ...btcData, s: "FOOUSDT" } }),
+    ],
+    [
+      "a message of an unknown stream event",
+      JSON.stringify({ stream: "btcusdt@trade", data: { e: "trade", s: "BTCUSDT" } }),
+    ],
+  ])("%s is discarded and the view is unchanged", (_, raw) => {
+    const log: unknown[] = [];
+    const { model } = newDashboard({ logUnreadable: (m) => log.push(m) });
+    model.receive(btcTicker);
+    const before = model.view();
+
+    model.receive(raw);
+
+    expect(model.view()).toBe(before);
+    expect(log).toHaveLength(1);
+  });
+
+  test.each([
+    ["a SUBSCRIBE response", JSON.stringify({ result: null, id: 1 })],
+    [
+      "an error response",
+      JSON.stringify({ code: 2, msg: "Invalid request: unknown method" }),
+    ],
+    [
+      "a server shutdown notice",
+      JSON.stringify({
+        stream: "!serverShutdown",
+        data: { e: "serverShutdown", E: 1770123456789, T: 1770124000000 },
+      }),
+    ],
+  ])("%s is ignored without being reported as unreadable", (_, raw) => {
+    const log: unknown[] = [];
+    const { model } = newDashboard({ logUnreadable: (m) => log.push(m) });
+    const before = model.view();
+
+    model.receive(raw);
+
+    expect(model.view()).toBe(before);
+    expect(log).toEqual([]);
+  });
+});
+
+describe("watching the view", () => {
+  test("subscribers are told each time the view changes, and only then", () => {
+    const { model, advance } = newDashboard();
+    const seen: string[] = [];
+    model.subscribe(() =>
+      seen.push(card(model.view().grid.cards, "ETH").data.state),
+    );
+
+    model.receive("not json {");
+    advance(15_000);
+    model.tick();
+    model.tick();
+    model.receive(
+      tickerMessage("ETHUSDT", {
+        c: "2510.40000000",
+        P: "1.000",
+        h: "2550.00000000",
+        l: "2480.00000000",
+        v: "412345.00000000",
+        q: "1034567890.00000000",
+      }),
+    );
+
+    expect(seen).toEqual(["missing", "present"]);
+  });
+
+  test("an unsubscribed listener is no longer told", () => {
+    const { model } = newDashboard();
+    let calls = 0;
+    const unsubscribe = model.subscribe(() => calls++);
+
+    unsubscribe();
+    model.receive(btcTicker);
+
+    expect(calls).toBe(0);
   });
 });
 
