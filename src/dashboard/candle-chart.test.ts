@@ -27,6 +27,7 @@ function history(price: number, lastOpen = CURRENT_OPEN): Candle[] {
     high: price + 1,
     low: price - 1,
     close: price,
+    volume: 1_000,
   }));
 }
 
@@ -141,6 +142,7 @@ describe("live Candles from the @kline_15m stream", () => {
       high: 145.2,
       low: 140.5,
       close: 144.85,
+      volume: 363.25706,
     });
   });
 
@@ -169,8 +171,8 @@ describe("live Candles from the @kline_15m stream", () => {
     );
 
     expect(candles(model).slice(-2)).toEqual([
-      { openTime: CURRENT_OPEN, open: 142, high: 143, low: 141, close: 142.6 },
-      { openTime: nextOpen, open: 142.6, high: 142.9, low: 142.4, close: 142.75 },
+      { openTime: CURRENT_OPEN, open: 142, high: 143, low: 141, close: 142.6, volume: 363.25706 },
+      { openTime: nextOpen, open: 142.6, high: 142.9, low: 142.4, close: 142.75, volume: 363.25706 },
     ]);
   });
 
@@ -288,6 +290,7 @@ describe("a gap between the Candle history and the live Candles", () => {
     high: 144,
     low: 142.5,
     close: 143.7,
+    volume: 363.25706,
   };
 
   /** Whether each Candle opens one interval after the one before it. */

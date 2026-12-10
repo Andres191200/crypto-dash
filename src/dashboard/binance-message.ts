@@ -17,8 +17,8 @@ export type Ticker24h = {
 };
 
 /**
- * One Candle of a Symbol: its open, high, low and close over one interval,
- * as numbers. "Kline" is only Binance's wire name for it.
+ * One Candle of a Symbol: its open, high, low, close and volume over one
+ * interval, as numbers. "Kline" is only Binance's wire name for it.
  */
 export type Candle = {
   /** When the Candle's interval starts, epoch ms; it identifies the Candle. */
@@ -27,6 +27,8 @@ export type Candle = {
   high: number;
   low: number;
   close: number;
+  /** The amount traded over the interval, in the base asset (e.g. SOL). */
+  volume: number;
 };
 
 export type BinanceMessage =
@@ -83,6 +85,7 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
   const high = decimal(kline.h);
   const low = decimal(kline.l);
   const close = decimal(kline.c);
+  const volume = decimal(kline.v);
   if (
     typeof openTime !== "number" ||
     typeof interval !== "string" ||
@@ -90,7 +93,8 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
     open === null ||
     high === null ||
     low === null ||
-    close === null
+    close === null ||
+    volume === null
   ) {
     return unreadable("@kline message with missing or malformed fields");
   }
@@ -98,7 +102,7 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
     kind: "candle",
     symbol,
     interval,
-    candle: { openTime, open, high, low, close },
+    candle: { openTime, open, high, low, close, volume },
     closed,
   };
 }
@@ -153,25 +157,27 @@ export function readTicker24hResponse(body: unknown): Ticker24h | null {
 /**
  * Reads the body of a REST `GET /api/v3/klines` response, oldest Candle
  * first; `null` when it doesn't have the shape we rely on. Each kline is a
- * positional array: `[openTime, "open", "high", "low", "close", ...]`.
+ * positional array: `[openTime, "open", "high", "low", "close", "volume",
+ * ...]`.
  */
 export function readCandlesResponse(body: unknown): Candle[] | null {
   if (!Array.isArray(body)) return null;
   const candles: Candle[] = [];
   for (const kline of body) {
     if (!Array.isArray(kline)) return null;
-    const [openTime, ...prices] = kline;
-    const [open, high, low, close] = prices.slice(0, 4).map(decimal);
+    const [openTime, ...fields] = kline;
+    const [open, high, low, close, volume] = fields.slice(0, 5).map(decimal);
     if (
       typeof openTime !== "number" ||
       open == null ||
       high == null ||
       low == null ||
-      close == null
+      close == null ||
+      volume == null
     ) {
       return null;
     }
-    candles.push({ openTime, open, high, low, close });
+    candles.push({ openTime, open, high, low, close, volume });
   }
   return candles;
 }

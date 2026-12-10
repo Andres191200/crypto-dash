@@ -35,6 +35,7 @@ function history(price: number, intervalMs: number): Candle[] {
     high: price + 1,
     low: price - 1,
     close: price,
+    volume: 1_000,
   }));
 }
 
@@ -267,6 +268,7 @@ describe.each(INTERVALS)("live Candles at %s", (interval, intervalMs, count) => 
       high: 142.5,
       low: 142.5,
       close: 142.5,
+      volume: 363.25706,
     });
   });
 
