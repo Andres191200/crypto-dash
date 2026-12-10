@@ -72,7 +72,14 @@ function newDashboard() {
     }
     return time.clock.now() - start;
   };
-  return { model, pass, waitForReconnect, ...time };
+  /** Fails every reconnect attempt until the status is Disconnected. */
+  const failUntilDisconnected = () => {
+    while (model.view().connection.status !== "disconnected") {
+      waitForReconnect();
+      model.socketClosed();
+    }
+  };
+  return { model, pass, waitForReconnect, failUntilDisconnected, ...time };
 }
 
 const status = (model: DashboardModel) => model.view().connection.status;
@@ -150,5 +157,78 @@ describe("Connection Status", () => {
 
     expect(status(model)).toBe("disconnected");
     expect(clock.now() - loadedAt).toBeLessThan(30_000);
+  });
+
+  test("while Disconnected, retries run every 30 s and a successful open returns to Live", () => {
+    const { model, waitForReconnect, failUntilDisconnected } = newDashboard();
+    model.socketOpened();
+    model.socketClosed();
+    failUntilDisconnected();
+
+    const waits = [waitForReconnect()];
+    model.socketClosed();
+    waits.push(waitForReconnect());
+
+    model.socketOpened();
+
+    expect(waits).toEqual([30_000, 30_000]);
+    expect(model.view().connection).toEqual({ status: "live", dimmed: false });
+  });
+
+  test("after recovering, the next drop backs off from 1 s again", () => {
+    const { model, waitForReconnect, failUntilDisconnected } = newDashboard();
+    model.socketOpened();
+    model.socketClosed();
+    failUntilDisconnected();
+    waitForReconnect();
+    model.socketOpened();
+
+    model.socketClosed();
+
+    expect(status(model)).toBe("reconnecting");
+    expect(waitForReconnect()).toBe(1_000);
+  });
+
+  test("an open socket that receives no message for 10 s is a drop", () => {
+    const { model, pass } = newDashboard();
+    model.socketOpened();
+    model.receive(btcTicker);
+
+    pass(9_999);
+    expect(status(model)).toBe("live");
+    expect(model.view().socket).not.toBeNull();
+
+    pass(1);
+    expect(status(model)).toBe("reconnecting");
+    expect(model.view().socket).toBeNull();
+  });
+
+  test("any message, even one that is not market data, keeps the socket from stalling", () => {
+    const { model, pass } = newDashboard();
+    model.socketOpened();
+
+    pass(6_000);
+    model.receive(JSON.stringify({ result: null, id: 1 }));
+    pass(6_000);
+
+    expect(status(model)).toBe("live");
+  });
+
+  test("one socket's failure counts once, however often it is reported", () => {
+    const { model } = newDashboard();
+
+    // e.g. an error, then the close that follows it
+    for (let i = 0; i < 5; i++) model.socketClosed();
+
+    expect(status(model)).toBe("reconnecting");
+  });
+
+  test("a socket that has not opened 10 s after it was asked for is a failed attempt", () => {
+    const { model, pass } = newDashboard();
+
+    pass(10_000);
+
+    expect(status(model)).toBe("reconnecting");
+    expect(model.view().socket).toBeNull();
   });
 });

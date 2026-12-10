@@ -51,9 +51,12 @@ export type DashboardView = {
 export type DashboardModel = {
   /** Feed one raw WebSocket message, in Binance's wire shape. */
   receive(raw: string): void;
-  /** The market stream's socket has opened. */
+  /** The socket the view asked for has opened. */
   socketOpened(): void;
-  /** The market stream's socket has closed, or failed to open. */
+  /**
+   * The socket the view asked for has closed, errored or failed to open.
+   * Reports after the first, until a new socket is asked for, are ignored.
+   */
   socketClosed(): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
@@ -79,6 +82,11 @@ const MAX_BACKOFF_MS = 30_000;
  */
 const DISCONNECTED_AFTER_MS = 30_000;
 const DISCONNECTED_AFTER_ATTEMPTS = 5;
+/**
+ * `@ticker` pushes every second, so a socket silent this long has stalled,
+ * even if it is still open.
+ */
+const STALLED_AFTER_MS = 10_000;
 
 export function createDashboardModel({
   coins,
@@ -108,12 +116,45 @@ export function createDashboardModel({
   let failedAttempts = 0;
   /** When the next reconnect is due, while there is no socket. */
   let reconnectAt: number | null = null;
+  /**
+   * When the socket last showed life: when it was asked for, opened or
+   * delivered a message. Silence for too long means the feed has stalled.
+   */
+  let lastHeardAt = clock.now();
   let current = render();
   const listeners = new Set<() => void>();
 
   function changed() {
     current = render();
     for (const listener of listeners) listener();
+  }
+
+  /**
+   * The socket closed, failed or stalled: let it go and schedule the next
+   * reconnect.
+   */
+  function drop() {
+    const now = clock.now();
+    if (status === "live") {
+      status = "reconnecting";
+      droppedAt = now;
+      retries = 0;
+      failedAttempts = 0;
+    }
+    if (!socketOpen) failedAttempts++;
+    socketOpen = false;
+    socket = null;
+    if (
+      failedAttempts >= DISCONNECTED_AFTER_ATTEMPTS ||
+      now >= droppedAt + DISCONNECTED_AFTER_MS
+    ) {
+      status = "disconnected";
+    }
+    reconnectAt =
+      now +
+      (status === "disconnected"
+        ? MAX_BACKOFF_MS
+        : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
   }
 
   function render(): DashboardView {
@@ -134,6 +175,7 @@ export function createDashboardModel({
 
   return {
     receive(raw) {
+      lastHeardAt = clock.now();
       const message = readBinanceMessage(raw);
       switch (message.kind) {
         case "ignored":
@@ -151,32 +193,15 @@ export function createDashboardModel({
       }
     },
     socketOpened() {
+      if (socket === null) return;
       socketOpen = true;
+      lastHeardAt = clock.now();
       status = "live";
       changed();
     },
     socketClosed() {
-      const now = clock.now();
-      if (status === "live") {
-        status = "reconnecting";
-        droppedAt = now;
-        retries = 0;
-        failedAttempts = 0;
-      }
-      if (!socketOpen) failedAttempts++;
-      socketOpen = false;
-      socket = null;
-      if (
-        failedAttempts >= DISCONNECTED_AFTER_ATTEMPTS ||
-        now >= droppedAt + DISCONNECTED_AFTER_MS
-      ) {
-        status = "disconnected";
-      }
-      reconnectAt =
-        now +
-        (status === "disconnected"
-          ? MAX_BACKOFF_MS
-          : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
+      if (socket === null) return;
+      drop();
       changed();
     },
     tick() {
@@ -186,10 +211,15 @@ export function createDashboardModel({
         waitedTooLong = true;
         viewChanged = true;
       }
+      if (socket !== null && now >= lastHeardAt + STALLED_AFTER_MS) {
+        drop();
+        viewChanged = true;
+      }
       if (reconnectAt !== null && now >= reconnectAt) {
         reconnectAt = null;
         retries++;
         socket = { attempt: ++attempt };
+        lastHeardAt = now;
         viewChanged = true;
       }
       if (
@@ -204,6 +234,7 @@ export function createDashboardModel({
     nextTickAt() {
       const due = [
         waitedTooLong ? null : missingAt,
+        socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
       ].filter((at) => at !== null);

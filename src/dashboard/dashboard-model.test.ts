@@ -238,19 +238,18 @@ describe("Coin Card data states", () => {
     expect(card(model.view().grid.cards, "BTC").data.state).toBe("present");
   });
 
-  test("the model asks to be ticked when loading Coin Cards are due to go missing", () => {
-    const { model, clock } = newDashboard();
+  test("ticked only when it asks, the model turns loading Coin Cards missing on time", () => {
+    const { model, clock, advance } = newDashboard();
     const loadedAt = clock.now();
 
-    expect(model.nextTickAt()).toBe(loadedAt + 15_000);
-  });
+    while (card(model.view().grid.cards, "ETH").data.state === "loading") {
+      const at = model.nextTickAt();
+      if (at === null) throw new Error("the model asked for no tick");
+      advance(at - clock.now());
+      model.tick();
+    }
 
-  test("the model needs no tick once every Coin Card has data or is missing", () => {
-    const { model, advance } = newDashboard();
-    advance(15_000);
-    model.tick();
-
-    expect(model.nextTickAt()).toBeNull();
+    expect(clock.now()).toBe(loadedAt + 15_000);
   });
 });
 
