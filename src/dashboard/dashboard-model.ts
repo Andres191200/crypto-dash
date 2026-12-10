@@ -27,8 +27,21 @@ export type CardData =
 
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
 
+/**
+ * Whether the dashboard is receiving live market data. Whenever it is not
+ * Live, card data is dimmed so stale numbers never pass as live.
+ */
+export type ConnectionStatus = "live" | "reconnecting" | "disconnected";
+
 export type DashboardView = {
   grid: { cards: readonly CoinCardView[] };
+  connection: { status: ConnectionStatus; dimmed: boolean };
+  /**
+   * The market stream socket the transport should hold: while it is
+   * `null`, none, until the next reconnect is due; a new `attempt` means
+   * open a fresh socket in place of any other.
+   */
+  socket: { attempt: number } | null;
 };
 
 /**
@@ -38,6 +51,13 @@ export type DashboardView = {
 export type DashboardModel = {
   /** Feed one raw WebSocket message, in Binance's wire shape. */
   receive(raw: string): void;
+  /** The socket the view asked for has opened. */
+  socketOpened(): void;
+  /**
+   * The socket the view asked for has closed, errored or failed to open.
+   * Reports after the first, until a new socket is asked for, are ignored.
+   */
+  socketClosed(): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
   /**
@@ -53,6 +73,20 @@ export type DashboardModel = {
 
 /** How long a Coin Card waits for its first data before it is missing. */
 const MISSING_AFTER_MS = 15_000;
+/** Reconnect backoff: 1 s, 2 s, 4 s and so on, capped at 30 s. */
+const FIRST_BACKOFF_MS = 1_000;
+const MAX_BACKOFF_MS = 30_000;
+/**
+ * Reconnecting gives way to Disconnected after 30 s or 5 sockets that failed
+ * to open, whichever comes first; retries then run every 30 s.
+ */
+const DISCONNECTED_AFTER_MS = 30_000;
+const DISCONNECTED_AFTER_ATTEMPTS = 5;
+/**
+ * `@ticker` pushes every second, so a socket silent this long has stalled,
+ * even if it is still open.
+ */
+const STALLED_AFTER_MS = 10_000;
 
 export function createDashboardModel({
   coins,
@@ -69,12 +103,58 @@ export function createDashboardModel({
   const trackedSymbols = new Set<string>(coins.map((coin) => coin.symbol));
   const tickers = new Map<string, Ticker24h>();
   let waitedTooLong = false;
+  let status: ConnectionStatus = "live";
+  let attempt = 1;
+  let socket: DashboardView["socket"] = { attempt };
+  /** Whether the current socket has opened. */
+  let socketOpen = false;
+  /** When the feed dropped, while it is not Live. */
+  let droppedAt = 0;
+  /** Reconnect attempts made since the feed dropped. */
+  let retries = 0;
+  /** Sockets that failed to open since the feed dropped. */
+  let failedAttempts = 0;
+  /** When the next reconnect is due, while there is no socket. */
+  let reconnectAt: number | null = null;
+  /**
+   * When the socket last showed life: when it was asked for, opened or
+   * delivered a message. Silence for too long means the feed has stalled.
+   */
+  let lastHeardAt = clock.now();
   let current = render();
   const listeners = new Set<() => void>();
 
   function changed() {
     current = render();
     for (const listener of listeners) listener();
+  }
+
+  /**
+   * The socket closed, failed or stalled: let it go and schedule the next
+   * reconnect.
+   */
+  function drop() {
+    const now = clock.now();
+    if (status === "live") {
+      status = "reconnecting";
+      droppedAt = now;
+      retries = 0;
+      failedAttempts = 0;
+    }
+    if (!socketOpen) failedAttempts++;
+    socketOpen = false;
+    socket = null;
+    if (
+      failedAttempts >= DISCONNECTED_AFTER_ATTEMPTS ||
+      now >= droppedAt + DISCONNECTED_AFTER_MS
+    ) {
+      status = "disconnected";
+    }
+    reconnectAt =
+      now +
+      (status === "disconnected"
+        ? MAX_BACKOFF_MS
+        : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
   }
 
   function render(): DashboardView {
@@ -88,11 +168,14 @@ export function createDashboardModel({
           return { coin, data };
         }),
       },
+      connection: { status, dimmed: status !== "live" },
+      socket,
     };
   }
 
   return {
     receive(raw) {
+      lastHeardAt = clock.now();
       const message = readBinanceMessage(raw);
       switch (message.kind) {
         case "ignored":
@@ -109,14 +192,53 @@ export function createDashboardModel({
           changed();
       }
     },
+    socketOpened() {
+      if (socket === null) return;
+      socketOpen = true;
+      lastHeardAt = clock.now();
+      status = "live";
+      changed();
+    },
+    socketClosed() {
+      if (socket === null) return;
+      drop();
+      changed();
+    },
     tick() {
-      if (!waitedTooLong && clock.now() >= missingAt) {
+      const now = clock.now();
+      let viewChanged = false;
+      if (!waitedTooLong && now >= missingAt) {
         waitedTooLong = true;
-        changed();
+        viewChanged = true;
       }
+      if (socket !== null && now >= lastHeardAt + STALLED_AFTER_MS) {
+        drop();
+        viewChanged = true;
+      }
+      if (reconnectAt !== null && now >= reconnectAt) {
+        reconnectAt = null;
+        retries++;
+        socket = { attempt: ++attempt };
+        lastHeardAt = now;
+        viewChanged = true;
+      }
+      if (
+        status === "reconnecting" &&
+        now >= droppedAt + DISCONNECTED_AFTER_MS
+      ) {
+        status = "disconnected";
+        viewChanged = true;
+      }
+      if (viewChanged) changed();
     },
     nextTickAt() {
-      return waitedTooLong ? null : missingAt;
+      const due = [
+        waitedTooLong ? null : missingAt,
+        socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
+        reconnectAt,
+        status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
+      ].filter((at) => at !== null);
+      return due.length > 0 ? Math.min(...due) : null;
     },
     view() {
       return current;

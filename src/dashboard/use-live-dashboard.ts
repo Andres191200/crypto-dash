@@ -30,15 +30,32 @@ export function useLiveDashboard(binanceWsUrl: string): DashboardView {
     }),
   );
 
-  useEffect(
-    () =>
-      openMarketStream({
-        baseUrl: binanceWsUrl,
-        coins: trackedCoins,
-        onMessage: model.receive,
-      }),
-    [model, binanceWsUrl],
-  );
+  // Hold the socket the model asks for: a fresh one for each new attempt,
+  // none while a reconnect is pending.
+  useEffect(() => {
+    let held: { attempt: number; close: () => void } | null = null;
+    const follow = () => {
+      const wanted = model.view().socket;
+      if (held?.attempt === wanted?.attempt) return;
+      held?.close();
+      held = wanted && {
+        attempt: wanted.attempt,
+        close: openMarketStream({
+          baseUrl: binanceWsUrl,
+          coins: trackedCoins,
+          onMessage: model.receive,
+          onOpen: model.socketOpened,
+          onClose: model.socketClosed,
+        }),
+      };
+    };
+    follow();
+    const unsubscribe = model.subscribe(follow);
+    return () => {
+      unsubscribe();
+      held?.close();
+    };
+  }, [model, binanceWsUrl]);
 
   // Tick the model whenever it says its view is next due to change.
   useEffect(() => {
