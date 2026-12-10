@@ -20,7 +20,8 @@
     "@web3icons/core": "^4.0.62",
     "next": "16.5.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "sonner": "^2.0.8"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
