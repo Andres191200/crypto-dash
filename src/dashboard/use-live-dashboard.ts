@@ -5,6 +5,7 @@ import {
   createDashboardModel,
   type Clock,
   type DashboardView,
+  type Evaluation,
 } from "@/dashboard/dashboard-model";
 import { openMarketStream } from "@/dashboard/market-stream";
 import { trackedCoins } from "@/tracked-coins";
@@ -21,14 +22,21 @@ function logUnreadable(raw: string, reason: string) {
  * Runs the dashboard model in the browser: feeds it the live market stream
  * and the passage of time, and re-renders whenever its view changes.
  */
-export function useLiveDashboard(binanceWsUrl: string): DashboardView {
+export function useLiveDashboard(
+  binanceWsUrl: string,
+  evaluation: Evaluation | null,
+): DashboardView {
   const [model] = useState(() =>
     createDashboardModel({
       coins: trackedCoins,
       clock: systemClock,
+      evaluation,
       logUnreadable,
     }),
   );
+
+  // A re-requested evaluation arrives as a new prop.
+  useEffect(() => model.evaluate(evaluation), [model, evaluation]);
 
   useEffect(
     () =>

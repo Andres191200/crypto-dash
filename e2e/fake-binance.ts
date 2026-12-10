@@ -1,13 +1,20 @@
-import { createServer, type Server } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type Server,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 import { WebSocketServer, type WebSocket } from "ws";
 
 /**
- * The port the fake Binance listens on. The app under test is started with
- * its Binance base URLs pointing here (see playwright.config.ts).
+ * The port the fake Binance listens on, `FAKE_BINANCE_PORT` or 4010. The
+ * app under test is started with its Binance base URLs pointing here (see
+ * playwright.config.ts).
  */
-export const FAKE_BINANCE_PORT = 4010;
+export const FAKE_BINANCE_PORT = Number(process.env.FAKE_BINANCE_PORT || 4010);
 export const FAKE_BINANCE_WS_URL = `ws://127.0.0.1:${FAKE_BINANCE_PORT}`;
+export const FAKE_BINANCE_REST_URL = `http://127.0.0.1:${FAKE_BINANCE_PORT}`;
 
 /** The fields of a `@ticker` payload a test usually cares about. */
 export type TickerFields = {
@@ -28,18 +35,26 @@ export type TickerFields = {
 type Subscriber = { socket: WebSocket; streams: Set<string> };
 
 /**
- * A test-controlled stand-in for Binance's combined-stream WebSocket
+ * A test-controlled stand-in for Binance: the REST 24-hour ticker
+ * (`/api/v3/ticker/24hr?symbol=...`) and the combined-stream WebSocket
  * (`/stream?streams=a/b/...`). It speaks Binance's wire shapes, answers
  * SUBSCRIBE / UNSUBSCRIBE, and pushes only the messages a test sends.
  */
 export class FakeBinance {
   private readonly subscribers = new Set<Subscriber>();
   private readonly waiters = new Set<() => void>();
+  private tickers: Readonly<Record<string, TickerFields>> = {};
+  private restUnreachable = false;
+  /** The Symbol of every 24-hour ticker request received, in order. */
+  readonly tickerRequests: string[] = [];
 
   private constructor(
     private readonly server: Server,
     private readonly wss: WebSocketServer,
   ) {
+    server.on("request", (request, response) =>
+      this.handleRest(request, response),
+    );
     wss.on("connection", (socket, request) => {
       const url = new URL(request.url ?? "/", "http://fake-binance");
       const streams = new Set(
@@ -54,9 +69,7 @@ export class FakeBinance {
   }
 
   static async start(port = FAKE_BINANCE_PORT): Promise<FakeBinance> {
-    const server = createServer((_, response) => {
-      response.writeHead(404).end();
-    });
+    const server = createServer();
     const wss = new WebSocketServer({ server, path: "/stream" });
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -67,6 +80,19 @@ export class FakeBinance {
 
   get port(): number {
     return (this.server.address() as AddressInfo).port;
+  }
+
+  /**
+   * Sets the 24-hour ticker the REST API serves for each Symbol. A Symbol
+   * left out is answered like a delisted one: 400 "Invalid symbol."
+   */
+  setTickers(tickers: Readonly<Record<string, TickerFields>>): void {
+    this.tickers = tickers;
+  }
+
+  /** Makes the REST API unreachable: every request's connection drops. */
+  setRestUnreachable(unreachable: boolean): void {
+    this.restUnreachable = unreachable;
   }
 
   /** Resolves once a connected client is subscribed to `stream`. */
@@ -126,6 +152,53 @@ export class FakeBinance {
     for (const { socket } of this.subscribers) socket.terminate();
     await new Promise<void>((resolve) => this.wss.close(() => resolve()));
     await new Promise<void>((resolve) => this.server.close(() => resolve()));
+  }
+
+  private handleRest(request: IncomingMessage, response: ServerResponse) {
+    const url = new URL(request.url ?? "/", "http://fake-binance");
+    if (url.pathname !== "/api/v3/ticker/24hr") {
+      response.writeHead(404).end();
+      return;
+    }
+    if (this.restUnreachable) {
+      request.socket.destroy();
+      return;
+    }
+    const symbol = url.searchParams.get("symbol") ?? "";
+    this.tickerRequests.push(symbol);
+    const fields = this.tickers[symbol];
+    if (!fields) {
+      response
+        .writeHead(400, { "content-type": "application/json" })
+        .end(JSON.stringify({ code: -1121, msg: "Invalid symbol." }));
+      return;
+    }
+    const now = Date.now();
+    response.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        symbol,
+        priceChange: "0.00000000",
+        priceChangePercent: fields.P,
+        weightedAvgPrice: fields.c,
+        prevClosePrice: fields.c,
+        lastPrice: fields.c,
+        lastQty: "0.01000000",
+        bidPrice: fields.c,
+        bidQty: "1.00000000",
+        askPrice: fields.c,
+        askQty: "1.00000000",
+        openPrice: fields.c,
+        highPrice: fields.h,
+        lowPrice: fields.l,
+        volume: fields.v,
+        quoteVolume: fields.q,
+        openTime: now - 86_400_000,
+        closeTime: now,
+        firstId: 1,
+        lastId: 2,
+        count: 1,
+      }),
+    );
   }
 
   private handleRequest(subscriber: Subscriber, raw: string) {

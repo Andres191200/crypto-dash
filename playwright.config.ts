@@ -1,5 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
-import { FAKE_BINANCE_WS_URL } from "./e2e/fake-binance";
+import {
+  FAKE_BINANCE_REST_URL,
+  FAKE_BINANCE_WS_URL,
+} from "./e2e/fake-binance";
 
 const port = Number(process.env.PORT ?? 3100);
 const baseURL = `http://localhost:${port}`;
@@ -24,6 +27,9 @@ export default defineConfig({
       HOSTNAME: "localhost",
       PORT: String(port),
       BINANCE_WS_URL: FAKE_BINANCE_WS_URL,
+      BINANCE_REST_URL: FAKE_BINANCE_REST_URL,
+      // Enables the test-only route that drops the cached evaluation.
+      E2E: "1",
     },
     url: baseURL,
     reuseExistingServer: false,

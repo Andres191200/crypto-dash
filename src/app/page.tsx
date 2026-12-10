@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { CoinGrid } from "@/components/coin-grid";
 import { LiveDashboard } from "@/components/live-dashboard";
 import { binanceWsUrl } from "@/config";
+import { loadEvaluation } from "@/server/evaluation";
 import { trackedCoins } from "@/tracked-coins";
 
 export default function DashboardPage() {
@@ -31,8 +32,16 @@ export default function DashboardPage() {
   );
 }
 
-/** Reads configuration per request, so one build can run anywhere. */
+/**
+ * Reads configuration and the evaluation per request, so one build can run
+ * anywhere and `next build` never calls Binance.
+ */
 async function RequestTimeDashboard() {
   await connection();
-  return <LiveDashboard binanceWsUrl={binanceWsUrl()} />;
+  return (
+    <LiveDashboard
+      binanceWsUrl={binanceWsUrl()}
+      evaluation={await loadEvaluation()}
+    />
+  );
 }

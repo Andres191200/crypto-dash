@@ -1,7 +1,8 @@
 /**
- * Reading raw messages from Binance's combined-stream WebSocket. Every
- * message is checked against the wire shape we rely on, so an upstream
- * format change is discarded instead of breaking the dashboard.
+ * Reading raw messages from Binance's combined-stream WebSocket, and its
+ * REST 24-hour ticker. Every message is checked against the wire shape we
+ * rely on, so an upstream format change is discarded instead of breaking
+ * the dashboard.
  */
 
 /** The latest rolling 24-hour ticker of one Symbol, as numbers. */
@@ -70,6 +71,29 @@ function readTicker(data: Record<string, unknown>): BinanceMessage {
     symbol,
     ticker: { lastPrice, changePercent, high, low, quoteVolume },
   };
+}
+
+/**
+ * Reads the body of a REST `GET /api/v3/ticker/24hr?symbol=...` response;
+ * `null` when it doesn't have the shape we rely on.
+ */
+export function readTicker24hResponse(body: unknown): Ticker24h | null {
+  if (!isRecord(body)) return null;
+  const lastPrice = decimal(body.lastPrice);
+  const changePercent = decimal(body.priceChangePercent);
+  const high = decimal(body.highPrice);
+  const low = decimal(body.lowPrice);
+  const quoteVolume = decimal(body.quoteVolume);
+  if (
+    lastPrice === null ||
+    changePercent === null ||
+    high === null ||
+    low === null ||
+    quoteVolume === null
+  ) {
+    return null;
+  }
+  return { lastPrice, changePercent, high, low, quoteVolume };
 }
 
 /** Binance sends prices and volumes as decimal strings, e.g. `"47432.18"`. */
