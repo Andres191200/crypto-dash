@@ -22,14 +22,6 @@ export const EVALUATION_CACHE_TAG = "evaluation";
 /** The cache tag of every cached Candle history, to drop them on demand. */
 export const CANDLE_HISTORY_CACHE_TAG = "candle-history";
 
-/** Each Candle interval's length, in seconds. */
-const INTERVAL_SECONDS: Record<CandleInterval, number> = {
-  "5m": 5 * 60,
-  "15m": 15 * 60,
-  "30m": 30 * 60,
-  "1h": 60 * 60,
-};
-
 /** How long one REST request to Binance may take. */
 const REQUEST_TIMEOUT_MS = 5_000;
 
@@ -146,9 +138,11 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
 /**
  * The Candle history loader: a Symbol's last 24 hours of Candles at a
  * Candle interval, for the browser, which never asks Binance itself. Each
- * coin and interval is cached and shared by every visitor for about one
- * Candle's length. It never throws: on failure it returns `null`, which is
- * not cached, so the next request tries Binance again.
+ * coin and interval is cached and shared by every visitor, but never for
+ * more than 2 minutes: the browser also asks here to fill a gap between an
+ * older history and the live Candles, which a history older than one
+ * Candle would leave open. It never throws: on failure it returns `null`,
+ * which is not cached, so the next request tries Binance again.
  */
 export async function loadCandleHistory(
   symbol: CoinSymbol,
@@ -168,8 +162,7 @@ async function cachedCandleHistory(
   interval: CandleInterval,
 ): Promise<Candle[]> {
   "use cache";
-  const seconds = INTERVAL_SECONDS[interval];
-  cacheLife({ stale: 30, revalidate: seconds, expire: 2 * seconds });
+  cacheLife("candleHistory");
   cacheTag(CANDLE_HISTORY_CACHE_TAG);
   const candles = await fetchCandleHistory(restUrl, symbol, interval);
   if (!candles) throw new Error("The Candle history failed, so it is not cached");

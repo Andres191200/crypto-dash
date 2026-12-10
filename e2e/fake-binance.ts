@@ -161,6 +161,17 @@ export class FakeBinance {
     this.candleHistoryFails = fails;
   }
 
+  /**
+   * Moves the market's clock on by `ms`: Candle histories served from now
+   * on end that much later, as if time had passed since the app last
+   * fetched one.
+   */
+  advanceMarket(ms: number): void {
+    this.marketOffsetMs += ms;
+  }
+
+  private marketOffsetMs = 0;
+
   /** Whether a connected client is subscribed to `stream` now. */
   isSubscribed(stream: string): boolean {
     return [...this.subscribers].some((s) => s.streams.has(stream));
@@ -336,7 +347,8 @@ export class FakeBinance {
     const limit = Number(url.searchParams.get("limit") ?? 500);
     const price = Number(fields.c);
     const at = (i: number) => price * (1 + 0.01 * Math.sin(i / 6));
-    const currentOpen = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const now = Date.now() + this.marketOffsetMs;
+    const currentOpen = Math.floor(now / intervalMs) * intervalMs;
     const klines = Array.from({ length: limit }, (_, i) => {
       const openTime = currentOpen - (limit - 1 - i) * intervalMs;
       const open = at(i);

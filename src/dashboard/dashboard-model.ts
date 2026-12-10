@@ -124,7 +124,8 @@ export type DashboardView = {
   streams: readonly string[];
   /**
    * The Candle history to fetch from our server and hand back with
-   * `candleHistoryLoaded`; `null` when the chart needs none.
+   * `candleHistoryLoaded`: for a chart that is loading, or fresh history to
+   * fill a gap in the chart shown; `null` when the chart needs none.
    */
   candleHistoryRequest: CandleHistoryRequest | null;
 };
@@ -209,7 +210,9 @@ export type DashboardModel = {
   setCandleInterval(interval: CandleInterval): void;
   /**
    * The Candle history asked for in `candleHistoryRequest` has arrived, or
-   * failed (`null`). One no longer asked for is ignored.
+   * failed (`null`). One no longer asked for is ignored. Fresh history to
+   * fill a gap is merged with the live Candles; if it fails, the chart
+   * stays as it is.
    */
   candleHistoryLoaded(
     request: CandleHistoryRequest,
@@ -230,6 +233,46 @@ export type DashboardModel = {
 
 /** The Candle chart always covers the last 24 hours. */
 const CHART_WINDOW_MS = 24 * 60 * 60_000;
+
+/** Each Candle interval's length, in ms. */
+const CANDLE_INTERVAL_MS: Record<CandleInterval, number> = {
+  "5m": 5 * 60_000,
+  "15m": 15 * 60_000,
+  "30m": 30 * 60_000,
+  "1h": 60 * 60_000,
+};
+
+/** The Candles of the 24 hours up to the last one. */
+function lastDay(candles: readonly Candle[]): Candle[] {
+  const windowStart = (candles.at(-1)?.openTime ?? 0) - CHART_WINDOW_MS;
+  return candles.filter((candle) => candle.openTime > windowStart);
+}
+
+/**
+ * A Candle history merged with the chart's Candles: the history's, except
+ * from its last Candle on, where the chart's (live) Candles win, so newer
+ * ones are kept and the current one stays as the stream last told it.
+ */
+function mergeCandles(
+  history: readonly Candle[],
+  shown: readonly Candle[],
+): Candle[] {
+  const from = history.at(-1)?.openTime ?? -Infinity;
+  const byOpenTime = new Map(history.map((c) => [c.openTime, c]));
+  for (const candle of shown) {
+    if (candle.openTime >= from) byOpenTime.set(candle.openTime, candle);
+  }
+  return lastDay(
+    [...byOpenTime.values()].toSorted((a, b) => a.openTime - b.openTime),
+  );
+}
+
+/** Whether some Candles are missing between the first and the last. */
+function hasGap(candles: readonly Candle[], intervalMs: number): boolean {
+  return candles.some(
+    (candle, i) => i > 0 && candle.openTime - candles[i - 1].openTime > intervalMs,
+  );
+}
 
 /** How long a Coin Card waits for its first data before it is missing. */
 const MISSING_AFTER_MS = 15_000;
@@ -289,6 +332,11 @@ export function createDashboardModel({
    */
   let chart: CandleChartView = { state: "unavailable" };
   let candleHistoryRequest: CandleHistoryRequest | null = null;
+  /**
+   * Whether `candleHistoryRequest` is to fill a gap in a chart that is
+   * shown, rather than to replace a chart that is loading.
+   */
+  let backfilling = false;
   let waitedTooLong = false;
   let status: ConnectionStatus = "connecting";
   let attempt = 1;
@@ -389,7 +437,27 @@ export function createDashboardModel({
         coin: featured.ticker,
         interval: candleInterval,
       };
+      backfilling = false;
     }
+  }
+
+  /**
+   * Asks our server for fresh Candle history when the chart has a gap, such
+   * as between a Candle history fetched a while ago and the live Candles,
+   * to merge in when it arrives. The chart keeps showing meanwhile.
+   */
+  function backfillGaps() {
+    const featured = featuredCoin();
+    if (
+      chart.state !== "present" ||
+      !featured ||
+      candleHistoryRequest !== null ||
+      !hasGap(chart.candles, CANDLE_INTERVAL_MS[candleInterval])
+    ) {
+      return;
+    }
+    candleHistoryRequest = { coin: featured.ticker, interval: candleInterval };
+    backfilling = true;
   }
 
   function render(): DashboardView {
@@ -528,14 +596,14 @@ export function createDashboardModel({
               candles: [...candles.slice(0, -1), candle],
             };
           } else if (candle.openTime > lastOpen) {
-            const windowStart = candle.openTime - CHART_WINDOW_MS;
             chart = {
               state: "present",
-              candles: [
-                ...candles.filter((c) => c.openTime > windowStart),
-                candle,
-              ],
+              candles: lastDay([...candles, candle]),
             };
+            // Candles missed in between, e.g. while the socket was down or
+            // since the history was fetched, are asked for once per new
+            // Candle.
+            backfillGaps();
           } else {
             return;
           }
@@ -548,14 +616,24 @@ export function createDashboardModel({
       if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
       const previous = featuredCoin();
       latest = evaluation;
-      // The evaluation's history is at the default interval only. At
-      // another, the chart the Featured Coin already has stays; a new
-      // coin, or one whose chart was unavailable, asks again.
-      if (
+      const sameCoin = featuredCoin() === previous;
+      if (sameCoin && chart.state === "present") {
+        // The chart the Featured Coin already has stays, live Candles and
+        // all; the evaluation's history, at the default interval only, is
+        // merged into it, and may still leave a gap to fill.
+        if (candleInterval === DEFAULT_CANDLE_INTERVAL && evaluation.candles) {
+          chart = {
+            state: "present",
+            candles: mergeCandles(evaluation.candles, chart.candles),
+          };
+          backfillGaps();
+        }
+      } else if (
         candleInterval === DEFAULT_CANDLE_INTERVAL ||
-        featuredCoin() !== previous ||
+        !sameCoin ||
         chart.state === "unavailable"
       ) {
+        // A new coin, or one whose chart was unavailable, starts afresh.
         takeCandleHistory();
       }
       changed();
@@ -592,9 +670,20 @@ export function createDashboardModel({
         return;
       }
       candleHistoryRequest = null;
-      chart = candles
-        ? { state: "present", candles }
-        : { state: "unavailable" };
+      if (backfilling) {
+        // A failed backfill leaves the chart as it is; the next new Candle
+        // asks again.
+        if (candles && chart.state === "present") {
+          chart = {
+            state: "present",
+            candles: mergeCandles(candles, chart.candles),
+          };
+        }
+      } else {
+        chart = candles
+          ? { state: "present", candles }
+          : { state: "unavailable" };
+      }
       changed();
     },
     tick() {

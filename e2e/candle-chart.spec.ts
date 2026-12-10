@@ -1,3 +1,4 @@
+import { FAKE_BINANCE_REST_URL } from "./fake-binance";
 import {
   candleChart,
   expect,
@@ -51,6 +52,51 @@ test("the Candle chart is drawn with TradingView's attribution, and its current 
   );
   // Still the last 24 hours.
   await expect(chart).toHaveAttribute("data-candle-count", "96");
+});
+
+test("a live Candle after missed ones fills the gap with fresh Candle history from our server", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  const browserToBinanceRest: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().startsWith(FAKE_BINANCE_REST_URL)) {
+      browserToBinanceRest.push(request.url());
+    }
+  });
+  await page.goto("/");
+
+  const chart = candleChart(page);
+  await expect(chart).toHaveAttribute("data-candle-count", "96");
+  await fakeBinance.waitForStream("solusdt@kline_15m");
+
+  // The market has moved on three Candles since the evaluation's history
+  // was fetched, e.g. it was served from the cache.
+  fakeBinance.advanceMarket(3 * FIFTEEN_MINUTES);
+  const currentOpen = Math.floor(Date.now() / FIFTEEN_MINUTES) * FIFTEEN_MINUTES;
+  fakeBinance.sendCandle("SOLUSDT", "15m", {
+    t: currentOpen + 3 * FIFTEEN_MINUTES,
+    o: "144.85000000",
+    h: "145.00000000",
+    l: "144.10000000",
+    c: "144.20000000",
+  });
+  await expect(chart.locator("figcaption")).toHaveText(
+    "Current Candle: open 144.85, high 145.00, low 144.10, close 144.20 USDT",
+  );
+
+  // Without the two missed Candles the last 24 hours would hold 94.
+  await expect(chart).toHaveAttribute("data-candle-count", "96");
+  await expect(chart.locator("figcaption")).toHaveText(
+    "Current Candle: open 144.85, high 145.00, low 144.10, close 144.20 USDT",
+  );
+  expect(fakeBinance.candleHistoryRequests).toEqual([
+    { symbol: "SOLUSDT", interval: "15m" },
+    { symbol: "SOLUSDT", interval: "15m" },
+  ]);
+  // Our server asked Binance; the browser never did.
+  expect(browserToBinanceRest).toEqual([]);
 });
 
 test("when the Candle history fails, the Featured Card shows its stats with Chart unavailable, and that is not cached", async ({
