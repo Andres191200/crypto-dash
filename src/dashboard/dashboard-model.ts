@@ -41,16 +41,27 @@ export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
 /** The Candle interval the dashboard opens with, and the evaluation's. */
 export const DEFAULT_CANDLE_INTERVAL: CandleInterval = "15m";
 
+/** Each Candle interval's length, in ms. */
+const CANDLE_INTERVAL_MS: Record<CandleInterval, number> = {
+  "5m": 5 * 60_000,
+  "15m": 15 * 60_000,
+  "30m": 30 * 60_000,
+  "1h": 60 * 60_000,
+};
+
+/** The Candle chart always covers the last 24 hours. */
+const CHART_WINDOW_MS = 24 * 60 * 60_000;
+
 /**
  * How many Candles of each interval make the last 24 hours, which the
- * chart always covers.
+ * chart always covers: 288, 96, 48 and 24.
  */
-export const CANDLES_IN_24_HOURS: Record<CandleInterval, number> = {
-  "5m": 288,
-  "15m": 96,
-  "30m": 48,
-  "1h": 24,
-};
+export const CANDLES_IN_24_HOURS = Object.fromEntries(
+  CANDLE_INTERVALS.map((interval) => [
+    interval,
+    CHART_WINDOW_MS / CANDLE_INTERVAL_MS[interval],
+  ]),
+) as Record<CandleInterval, number>;
 
 /** Whether `value` is one of the Candle intervals, e.g. read from a URL. */
 export function isCandleInterval(value: unknown): value is CandleInterval {
@@ -229,17 +240,6 @@ export type DashboardModel = {
   view(): DashboardView;
   /** Be told whenever the view changes; returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
-};
-
-/** The Candle chart always covers the last 24 hours. */
-const CHART_WINDOW_MS = 24 * 60 * 60_000;
-
-/** Each Candle interval's length, in ms. */
-const CANDLE_INTERVAL_MS: Record<CandleInterval, number> = {
-  "5m": 5 * 60_000,
-  "15m": 15 * 60_000,
-  "30m": 30 * 60_000,
-  "1h": 60 * 60_000,
 };
 
 /** The Candles of the 24 hours up to the last one. */
