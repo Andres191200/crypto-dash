@@ -1,12 +1,45 @@
 /**
  * Reading raw messages from Binance's combined-stream WebSocket, and its
- * REST 24-hour ticker and Candles. Every message is checked against the wire shape we
- * rely on, so an upstream format change is discarded instead of breaking
- * the dashboard.
+ * REST 24h stats and Candles. Every message is checked against the wire
+ * shape we rely on, so an upstream format change is discarded instead of
+ * breaking the dashboard.
  */
+import {
+  isCandleInterval,
+  type CandleInterval,
+} from "@/dashboard/candle-interval";
+import { isCoinSymbol, type CoinSymbol } from "@/tracked-coins";
 
-/** The latest rolling 24-hour ticker of one Symbol, as numbers. */
-export type Ticker24h = {
+/**
+ * A Binance stream, by its wire name: a Symbol's `@ticker` (its 24h stats)
+ * or its `@kline_<interval>` (its Candles at an interval).
+ */
+export type StreamName =
+  | `${Lowercase<CoinSymbol>}@ticker`
+  | `${Lowercase<CoinSymbol>}@kline_${CandleInterval}`;
+
+/** The stream of a Symbol's 24h stats, e.g. `btcusdt@ticker`. */
+export function statsStream(symbol: CoinSymbol): StreamName {
+  return `${lowercase(symbol)}@ticker`;
+}
+
+/** The stream of a Symbol's Candles at an interval, e.g. `solusdt@kline_15m`. */
+export function candleStream(
+  symbol: CoinSymbol,
+  interval: CandleInterval,
+): StreamName {
+  return `${lowercase(symbol)}@kline_${interval}`;
+}
+
+function lowercase<S extends string>(text: S): Lowercase<S> {
+  return text.toLowerCase() as Lowercase<S>;
+}
+
+/**
+ * The 24h stats of one Symbol over the rolling 24 hours ending now, as
+ * numbers; Binance calls them its 24-hour ticker.
+ */
+export type Stats24h = {
   lastPrice: number;
   /** 24h Change as a percentage, e.g. `-4.924`. */
   changePercent: number;
@@ -17,8 +50,8 @@ export type Ticker24h = {
 };
 
 /**
- * One Candle of a Symbol: its open, high, low and close over one interval,
- * as numbers. "Kline" is only Binance's wire name for it.
+ * One Candle of a Symbol: its open, high, low, close and volume over one
+ * interval, as numbers. "Kline" is only Binance's wire name for it.
  */
 export type Candle = {
   /** When the Candle's interval starts, epoch ms; it identifies the Candle. */
@@ -27,16 +60,17 @@ export type Candle = {
   high: number;
   low: number;
   close: number;
+  /** The amount traded over the interval, in the base asset (e.g. SOL). */
+  volume: number;
 };
 
 export type BinanceMessage =
-  | { kind: "ticker"; symbol: string; ticker: Ticker24h }
+  | { kind: "stats24h"; symbol: CoinSymbol; stats: Stats24h }
   /** A Candle as it stands now; `closed` once its interval has ended. */
   | {
       kind: "candle";
-      symbol: string;
-      /** The Candle interval, in Binance's notation, e.g. `15m`. */
-      interval: string;
+      symbol: CoinSymbol;
+      interval: CandleInterval;
       candle: Candle;
       closed: boolean;
     }
@@ -67,7 +101,7 @@ export function readBinanceMessage(raw: string): BinanceMessage {
   // any other.
   if (data.e === "serverShutdown") return { kind: "ignored" };
 
-  if (data.e === "24hrTicker") return readTicker(data);
+  if (data.e === "24hrTicker") return readStats24h(data);
   if (data.e === "kline") return readCandle(data);
   return unreadable(`unexpected event ${JSON.stringify(data.e)}`);
 }
@@ -79,101 +113,98 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
     return unreadable("@kline message without a Symbol or Candle");
   }
   const { t: openTime, i: interval, x: closed } = kline;
-  const open = decimal(kline.o);
-  const high = decimal(kline.h);
-  const low = decimal(kline.l);
-  const close = decimal(kline.c);
+  const values = decimals({
+    open: kline.o,
+    high: kline.h,
+    low: kline.l,
+    close: kline.c,
+    volume: kline.v,
+  });
   if (
     typeof openTime !== "number" ||
     typeof interval !== "string" ||
     typeof closed !== "boolean" ||
-    open === null ||
-    high === null ||
-    low === null ||
-    close === null
+    values === null
   ) {
     return unreadable("@kline message with missing or malformed fields");
+  }
+  if (!isCoinSymbol(symbol)) return notTracked(symbol);
+  if (!isCandleInterval(interval)) {
+    return unreadable(`${interval} is not a Candle interval`);
   }
   return {
     kind: "candle",
     symbol,
     interval,
-    candle: { openTime, open, high, low, close },
+    candle: { openTime, ...values },
     closed,
   };
 }
 
-function readTicker(data: Record<string, unknown>): BinanceMessage {
+function readStats24h(data: Record<string, unknown>): BinanceMessage {
   const symbol = data.s;
-  const lastPrice = decimal(data.c);
-  const changePercent = decimal(data.P);
-  const high = decimal(data.h);
-  const low = decimal(data.l);
-  const quoteVolume = decimal(data.q);
-  if (
-    typeof symbol !== "string" ||
-    lastPrice === null ||
-    changePercent === null ||
-    high === null ||
-    low === null ||
-    quoteVolume === null
-  ) {
+  const stats = decimals({
+    lastPrice: data.c,
+    changePercent: data.P,
+    high: data.h,
+    low: data.l,
+    quoteVolume: data.q,
+  });
+  if (typeof symbol !== "string" || stats === null) {
     return unreadable("@ticker message with missing or malformed fields");
   }
-  return {
-    kind: "ticker",
-    symbol,
-    ticker: { lastPrice, changePercent, high, low, quoteVolume },
-  };
+  if (!isCoinSymbol(symbol)) return notTracked(symbol);
+  return { kind: "stats24h", symbol, stats };
 }
 
 /**
  * Reads the body of a REST `GET /api/v3/ticker/24hr?symbol=...` response;
  * `null` when it doesn't have the shape we rely on.
  */
-export function readTicker24hResponse(body: unknown): Ticker24h | null {
+export function readStats24hResponse(body: unknown): Stats24h | null {
   if (!isRecord(body)) return null;
-  const lastPrice = decimal(body.lastPrice);
-  const changePercent = decimal(body.priceChangePercent);
-  const high = decimal(body.highPrice);
-  const low = decimal(body.lowPrice);
-  const quoteVolume = decimal(body.quoteVolume);
-  if (
-    lastPrice === null ||
-    changePercent === null ||
-    high === null ||
-    low === null ||
-    quoteVolume === null
-  ) {
-    return null;
-  }
-  return { lastPrice, changePercent, high, low, quoteVolume };
+  return decimals({
+    lastPrice: body.lastPrice,
+    changePercent: body.priceChangePercent,
+    high: body.highPrice,
+    low: body.lowPrice,
+    quoteVolume: body.quoteVolume,
+  });
 }
 
 /**
  * Reads the body of a REST `GET /api/v3/klines` response, oldest Candle
  * first; `null` when it doesn't have the shape we rely on. Each kline is a
- * positional array: `[openTime, "open", "high", "low", "close", ...]`.
+ * positional array: `[openTime, "open", "high", "low", "close", "volume",
+ * ...]`.
  */
 export function readCandlesResponse(body: unknown): Candle[] | null {
   if (!Array.isArray(body)) return null;
   const candles: Candle[] = [];
   for (const kline of body) {
     if (!Array.isArray(kline)) return null;
-    const [openTime, ...prices] = kline;
-    const [open, high, low, close] = prices.slice(0, 4).map(decimal);
-    if (
-      typeof openTime !== "number" ||
-      open == null ||
-      high == null ||
-      low == null ||
-      close == null
-    ) {
-      return null;
-    }
-    candles.push({ openTime, open, high, low, close });
+    const [openTime, open, high, low, close, volume] = kline;
+    const values = decimals({ open, high, low, close, volume });
+    if (typeof openTime !== "number" || values === null) return null;
+    candles.push({ openTime, ...values });
   }
   return candles;
+}
+
+/**
+ * Reads named fields that Binance sends as decimal strings, e.g. prices and
+ * volumes; `null` when any is missing or malformed.
+ */
+function decimals<Name extends string>(
+  fields: Record<Name, unknown>,
+): Record<Name, number> | null {
+  const values = {} as Record<Name, number>;
+  for (const name of Object.keys(fields) as Name[]) {
+    const value = decimal(fields[name]);
+    if (value === null) return null;
+    values[name] = value;
+  }
+  return values;
 }
 
 /** Binance sends prices and volumes as decimal strings, e.g. `"47432.18"`. */
@@ -188,4 +219,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function unreadable(reason: string): BinanceMessage {
   return { kind: "unreadable", reason };
+}
+
+/** Market data for a Symbol the dashboard never subscribes to. */
+function notTracked(symbol: string): BinanceMessage {
+  return unreadable(`${symbol} is not a Tracked Coin`);
 }

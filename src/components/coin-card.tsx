@@ -1,13 +1,18 @@
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/skeleton";
 import type { CardData, CoinCardView, CoinStats } from "@/dashboard/dashboard-model";
-import { QUOTE_ASSET } from "@/tracked-coins";
+import { QUOTE_ASSET, type TrackedCoin } from "@/tracked-coins";
 
-export const changeColor: Record<CoinStats["direction"], string> = {
+const changeColor: Record<CoinStats["direction"], string> = {
   up: "text-up",
   down: "text-down",
   flat: "text-muted",
 };
+
+/** The colour of a card's 24h Change: green up, red down. */
+export function changeClassName(data: CardData): string {
+  return data.state === "present" ? changeColor[data.stats.direction] : "";
+}
 
 /** The compact card showing one Tracked Coin's 24-hour stats. */
 export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
@@ -16,68 +21,131 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
   return (
     <article className="flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-center gap-3">
-        <span
-          role="img"
-          aria-label={`${coin.name} logo`}
-          className="size-8 shrink-0 [&>svg]:size-full"
-          // Trusted markup from @web3icons/core, bundled at build time.
-          dangerouslySetInnerHTML={{ __html: coin.logo }}
+        <CoinLogo coin={coin} className="size-8" />
+        <CoinHeading
+          coin={coin}
+          className="flex min-w-0 flex-1 items-baseline gap-2"
+          nameClassName="truncate font-medium"
+          tickerClassName="ml-auto font-mono text-xs text-muted"
         />
-        <h2 className="flex min-w-0 flex-1 items-baseline gap-2">
-          <span className="truncate font-medium">{coin.name}</span>{" "}
-          <span className="ml-auto font-mono text-xs text-muted">
-            {coin.ticker}
-          </span>
-        </h2>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm tabular-nums">
         <div className="col-span-2 flex items-start justify-between gap-3">
-          <div className="flex min-w-0 flex-col gap-1">
-            <dt className="text-xs text-muted">Price</dt>
-            <dd className="h-7 text-xl leading-7 font-medium">
-              <StatValue data={data} skeleton="w-28">
-                {stats?.price} <QuoteAsset />
-              </StatValue>
-            </dd>
-          </div>
-          <div className="flex flex-col items-end gap-1">
-            <dt className="text-xs text-muted">24h Change</dt>
-            <dd
-              className={`h-5 leading-5 font-medium ${stats ? changeColor[stats.direction] : ""}`}
-            >
-              <StatValue data={data} skeleton="w-14">
-                {stats?.change}
-              </StatValue>
-            </dd>
-          </div>
+          <Stat
+            label="Price"
+            data={data}
+            skeleton="w-28"
+            className="flex min-w-0 flex-col gap-1"
+            valueClassName="h-7 text-xl leading-7 font-medium"
+          >
+            {stats?.price} <QuoteAsset />
+          </Stat>
+          <Stat
+            label="24h Change"
+            data={data}
+            skeleton="w-14"
+            className="flex flex-col items-end gap-1"
+            valueClassName={`h-5 leading-5 font-medium ${changeClassName(data)}`}
+          >
+            {stats?.change}
+          </Stat>
         </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-xs text-muted">24h High</dt>
-          <dd className="h-4 leading-4">
-            <StatValue data={data} skeleton="w-20">
-              {stats?.high}
-            </StatValue>
-          </dd>
-        </div>
-        <div className="flex flex-col gap-1">
-          <dt className="text-xs text-muted">24h Low</dt>
-          <dd className="h-4 leading-4">
-            <StatValue data={data} skeleton="w-20">
-              {stats?.low}
-            </StatValue>
-          </dd>
-        </div>
-        <div className="col-span-2 flex items-center justify-between gap-1">
-          <dt className="text-xs text-muted">24h Volume</dt>
-          <dd className="h-4 leading-4">
-            <StatValue data={data} skeleton="w-20">
-              {stats?.volume} <QuoteAsset />
-            </StatValue>
-          </dd>
-        </div>
+        <Stat
+          label="24h High"
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.high}
+        </Stat>
+        <Stat
+          label="24h Low"
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.low}
+        </Stat>
+        <Stat
+          label="24h Volume"
+          data={data}
+          skeleton="w-20"
+          className="col-span-2 flex items-center justify-between gap-1"
+          valueClassName="h-4 leading-4"
+        >
+          {stats?.volume} <QuoteAsset />
+        </Stat>
       </dl>
     </article>
+  );
+}
+
+/** A Tracked Coin's branded logo, sized by `className`. */
+export function CoinLogo({
+  coin,
+  className,
+}: {
+  coin: TrackedCoin;
+  className: string;
+}) {
+  return (
+    <span
+      role="img"
+      aria-label={`${coin.name} logo`}
+      className={`shrink-0 [&>svg]:size-full ${className}`}
+      // Trusted markup from @web3icons/core, bundled at build time.
+      dangerouslySetInnerHTML={{ __html: coin.logo }}
+    />
+  );
+}
+
+/** A card's heading: the coin's name and ticker, e.g. "Solana SOL". */
+export function CoinHeading({
+  coin,
+  className,
+  nameClassName,
+  tickerClassName,
+}: {
+  coin: TrackedCoin;
+  className: string;
+  nameClassName: string;
+  tickerClassName: string;
+}) {
+  return (
+    <h2 className={className}>
+      <span className={nameClassName}>{coin.name}</span>{" "}
+      <span className={tickerClassName}>{coin.ticker}</span>
+    </h2>
+  );
+}
+
+/** One labelled stat of a card, in a `<dl>`. */
+export function Stat({
+  label,
+  data,
+  skeleton,
+  className = "flex flex-col gap-1",
+  valueClassName,
+  children,
+}: {
+  label: string;
+  data: CardData;
+  /** The skeleton's width, sized like the value it stands in for. */
+  skeleton: string;
+  className?: string;
+  valueClassName: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className={className}>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className={valueClassName}>
+        <StatValue data={data} skeleton={skeleton}>
+          {children}
+        </StatValue>
+      </dd>
+    </div>
   );
 }
 

@@ -17,15 +17,17 @@ const EVALUATED_AT = CURRENT_OPEN + 4 * MINUTE;
 
 /**
  * The last 24 hours of 15m Candles, oldest first, as the server fetched
- * them: 96 Candles, the last one the current, still open Candle.
+ * them: 96 Candles, the last one the Candle open when it fetched them, by
+ * default the current one.
  */
-function history(price: number): Candle[] {
+function history(price: number, lastOpen = CURRENT_OPEN): Candle[] {
   return Array.from({ length: 96 }, (_, i) => ({
-    openTime: CURRENT_OPEN - (95 - i) * FIFTEEN_MINUTES,
+    openTime: lastOpen - (95 - i) * FIFTEEN_MINUTES,
     open: price,
     high: price + 1,
     low: price - 1,
     close: price,
+    volume: 1_000,
   }));
 }
 
@@ -67,7 +69,7 @@ function candleMessage(
   });
 }
 
-const solTicker = {
+const solStats = {
   lastPrice: 142.37,
   changePercent: 7.81,
   high: 144.1,
@@ -78,7 +80,7 @@ const solTicker = {
 const solFeatured: Evaluation = {
   featured: "SOL",
   evaluatedAt: EVALUATED_AT,
-  tickers: { SOLUSDT: solTicker },
+  stats: { SOLUSDT: solStats },
   candles: history(142),
 };
 
@@ -140,6 +142,7 @@ describe("live Candles from the @kline_15m stream", () => {
       high: 145.2,
       low: 140.5,
       close: 144.85,
+      volume: 363.25706,
     });
   });
 
@@ -168,8 +171,8 @@ describe("live Candles from the @kline_15m stream", () => {
     );
 
     expect(candles(model).slice(-2)).toEqual([
-      { openTime: CURRENT_OPEN, open: 142, high: 143, low: 141, close: 142.6 },
-      { openTime: nextOpen, open: 142.6, high: 142.9, low: 142.4, close: 142.75 },
+      { openTime: CURRENT_OPEN, open: 142, high: 143, low: 141, close: 142.6, volume: 363.25706 },
+      { openTime: nextOpen, open: 142.6, high: 142.9, low: 142.4, close: 142.75, volume: 363.25706 },
     ]);
   });
 
@@ -272,11 +275,110 @@ describe("live Candles from the @kline_15m stream", () => {
   });
 });
 
+describe("a gap between the Candle history and the live Candles", () => {
+  /** A live Candle three intervals after the history's last: two missed. */
+  const afterGap = {
+    t: CURRENT_OPEN + 3 * FIFTEEN_MINUTES,
+    o: "143.00000000",
+    h: "144.00000000",
+    l: "142.50000000",
+    c: "143.70000000",
+  };
+  const liveAfterGap = {
+    openTime: afterGap.t,
+    open: 143,
+    high: 144,
+    low: 142.5,
+    close: 143.7,
+    volume: 363.25706,
+  };
+
+  /** Whether each Candle opens one interval after the one before it. */
+  function contiguous(shown: readonly Candle[]): boolean {
+    return shown.every(
+      (candle, i) =>
+        i === 0 || candle.openTime - shown[i - 1].openTime === FIFTEEN_MINUTES,
+    );
+  }
+
+  test("a live Candle that leaves a gap asks our server for fresh Candle history, while the chart keeps it", () => {
+    const model = newDashboard(solFeatured);
+
+    model.receive(candleMessage("SOLUSDT", afterGap));
+
+    expect(model.view().candleHistoryRequest).toEqual({
+      coin: "SOL",
+      interval: "15m",
+    });
+    expect(candles(model).at(-1)).toEqual(liveAfterGap);
+  });
+
+  test("a live Candle right after the last one asks for nothing", () => {
+    const model = newDashboard(solFeatured);
+
+    model.receive(
+      candleMessage("SOLUSDT", { ...afterGap, t: CURRENT_OPEN + FIFTEEN_MINUTES }),
+    );
+
+    expect(model.view().candleHistoryRequest).toBeNull();
+  });
+
+  test("the fresh Candle history fills the gap, and the live Candle stays the current one", () => {
+    const model = newDashboard(solFeatured);
+    model.receive(candleMessage("SOLUSDT", afterGap));
+    const request = model.view().candleHistoryRequest!;
+
+    // Our server's history ends with the same Candle, as it stood a moment
+    // earlier.
+    model.candleHistoryLoaded(request, history(141, afterGap.t));
+
+    const shown = candles(model);
+    expect(shown).toHaveLength(96);
+    expect(contiguous(shown)).toBe(true);
+    expect(shown.at(-1)).toEqual(liveAfterGap);
+    expect(shown.at(-2)).toEqual(history(141, afterGap.t).at(-2));
+    expect(model.view().candleHistoryRequest).toBeNull();
+  });
+
+  test("a fresh Candle history that fails leaves the chart as it is", () => {
+    const model = newDashboard(solFeatured);
+    model.receive(candleMessage("SOLUSDT", afterGap));
+    const before = candles(model);
+
+    model.candleHistoryLoaded(model.view().candleHistoryRequest!, null);
+
+    expect(candles(model)).toEqual(before);
+    expect(model.view().candleHistoryRequest).toBeNull();
+  });
+
+  test("a newer evaluation of the same coin merges its history with the live Candles, keeping newer ones", () => {
+    const model = newDashboard(solFeatured);
+    const next = CURRENT_OPEN + FIFTEEN_MINUTES;
+    const latest = CURRENT_OPEN + 2 * FIFTEEN_MINUTES;
+    for (const t of [next, latest]) {
+      model.receive(candleMessage("SOLUSDT", { ...afterGap, t }));
+    }
+
+    // Served from the cache, its history ends a Candle before the stream.
+    model.evaluate({
+      ...solFeatured,
+      evaluatedAt: EVALUATED_AT + 30 * MINUTE,
+      candles: history(141, next),
+    });
+
+    const shown = candles(model);
+    expect(shown).toHaveLength(96);
+    expect(contiguous(shown)).toBe(true);
+    expect(shown.at(-1)).toEqual({ ...liveAfterGap, openTime: latest });
+    expect(model.view().candleHistoryRequest).toBeNull();
+  });
+});
+
 describe("a new Featured Coin", () => {
   const dogeFeatured: Evaluation = {
     featured: "DOGE",
     evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-    tickers: {
+    stats: {
       DOGEUSDT: {
         lastPrice: 0.17345,
         changePercent: 9.6,
@@ -334,7 +436,7 @@ describe("the market streams", () => {
       newDashboard({
         featured: null,
         evaluatedAt: EVALUATED_AT,
-        tickers: {},
+        stats: {},
         candles: null,
       }).view().streams,
     ).toEqual(tickerStreams);
@@ -346,7 +448,7 @@ describe("the market streams", () => {
     model.evaluate({
       featured: "DOGE",
       evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-      tickers: {},
+      stats: {},
       candles: history(0.17),
     });
 

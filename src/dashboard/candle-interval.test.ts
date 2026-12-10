@@ -35,6 +35,7 @@ function history(price: number, intervalMs: number): Candle[] {
     high: price + 1,
     low: price - 1,
     close: price,
+    volume: 1_000,
   }));
 }
 
@@ -77,7 +78,7 @@ function candleMessage(
 const solFeatured: Evaluation = {
   featured: "SOL",
   evaluatedAt: EVALUATED_AT,
-  tickers: {
+  stats: {
     SOLUSDT: {
       lastPrice: 142.37,
       changePercent: 7.81,
@@ -267,6 +268,7 @@ describe.each(INTERVALS)("live Candles at %s", (interval, intervalMs, count) => 
       high: 142.5,
       low: 142.5,
       close: 142.5,
+      volume: 363.25706,
     });
   });
 
@@ -290,7 +292,7 @@ describe("a new Featured Coin", () => {
   const dogeFeatured: Evaluation = {
     featured: "DOGE",
     evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-    tickers: {},
+    stats: {},
     candles: history(0.17, 15 * MINUTE),
   };
 

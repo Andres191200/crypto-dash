@@ -53,5 +53,5 @@ _Avoid_: Hero, banner, big card
 ## Connection
 
 **Connection Status**:
-Whether the dashboard is receiving live market data: **Live**, **Reconnecting** (trying to restore the feed after a drop) or **Disconnected** (reconnecting has failed for long enough that the data shown should be treated as stale). Whatever the cause, a visitor Binance refuses to serve is simply Disconnected.
+Whether the dashboard is receiving live market data: **Connecting** (the page has not received its feed yet since it loaded), **Live**, **Reconnecting** (trying to restore the feed after a drop) or **Disconnected** (reconnecting has failed for long enough that the data shown should be treated as stale). Whatever the cause, a visitor Binance refuses to serve is simply Disconnected.
 _Avoid_: Online/offline, connection state, health

@@ -3,6 +3,7 @@
 import { CoinGrid } from "@/components/coin-grid";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { FeaturedCard } from "@/components/featured-card";
+import { evaluateWithSwap } from "@/components/featured-swap";
 import { GridToolbar } from "@/components/grid-toolbar";
 import { ReconnectingToast } from "@/components/reconnecting-toast";
 import { SectionBoundary } from "@/components/section-boundary";
@@ -16,8 +17,14 @@ import { useLiveDashboard } from "@/dashboard/use-live-dashboard";
 export function LiveDashboard({
   binanceWsUrl,
   evaluation,
+  faultSwitch = false,
 }: {
   binanceWsUrl: string;
+  /**
+   * Whether the sections obey the test-only fault switch; the server sets
+   * it only when it runs for end-to-end tests.
+   */
+  faultSwitch?: boolean;
   /** The server's evaluation, or `null` when there is none. */
   evaluation: Evaluation | null;
 }) {
@@ -28,6 +35,8 @@ export function LiveDashboard({
     evaluation,
     query,
     candleInterval,
+    // A new Featured Coin swaps in as a view transition.
+    evaluateWithSwap,
   );
   useEvaluationRefresh();
   return (
@@ -40,6 +49,7 @@ export function LiveDashboard({
             <SectionBoundary
               key={view.featured.coin.ticker}
               section="Featured Card"
+              faultSwitch={faultSwitch}
             >
               <FeaturedCard
                 card={view.featured}
@@ -49,7 +59,7 @@ export function LiveDashboard({
             </SectionBoundary>
           )}
           {/* The toolbar sits with the grid it applies to. */}
-          <SectionBoundary section="Coin Card grid">
+          <SectionBoundary section="Coin Card grid" faultSwitch={faultSwitch}>
             <div className="flex flex-col gap-4">
               <GridToolbar query={query} onQueryChange={setQuery} />
               <CoinGrid grid={view.grid} />

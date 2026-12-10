@@ -85,6 +85,30 @@ function newDashboard() {
 const status = (model: DashboardModel) => model.view().connection.status;
 
 describe("Connection Status", () => {
+  test("until the first socket opens, the status is Connecting, with data dimmed", () => {
+    const { model } = newDashboard();
+
+    expect(model.view().connection).toEqual({
+      status: "connecting",
+      dimmed: true,
+    });
+
+    model.socketOpened();
+
+    expect(model.view().connection).toEqual({ status: "live", dimmed: false });
+  });
+
+  test("a first socket that fails to open is still Connecting, not Reconnecting, and is retried after 1 s", () => {
+    const { model, waitForReconnect } = newDashboard();
+
+    model.socketClosed();
+
+    expect(status(model)).toBe("connecting");
+    expect(model.view().socket).toBeNull();
+    expect(waitForReconnect()).toBe(1_000);
+    expect(status(model)).toBe("connecting");
+  });
+
   test("an open socket with messages flowing is Live, with data not dimmed", () => {
     const { model, pass } = newDashboard();
 
@@ -150,7 +174,7 @@ describe("Connection Status", () => {
     // The page's first socket never opens, nor do the next three.
     for (let i = 0; i < 4; i++) {
       model.socketClosed();
-      expect(status(model)).toBe("reconnecting");
+      expect(status(model)).toBe("connecting");
       waitForReconnect();
     }
     model.socketClosed();
@@ -216,6 +240,7 @@ describe("Connection Status", () => {
 
   test("one socket's failure counts once, however often it is reported", () => {
     const { model } = newDashboard();
+    model.socketOpened();
 
     // e.g. an error, then the close that follows it
     for (let i = 0; i < 5; i++) model.socketClosed();
@@ -228,7 +253,7 @@ describe("Connection Status", () => {
 
     pass(10_000);
 
-    expect(status(model)).toBe("reconnecting");
+    expect(status(model)).toBe("connecting");
     expect(model.view().socket).toBeNull();
   });
 });

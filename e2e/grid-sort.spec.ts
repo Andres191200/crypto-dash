@@ -4,7 +4,7 @@ import { expect, featuredCard, test } from "./fixtures";
 import { ticker } from "./markets";
 
 /**
- * A market where SOL is the top gainer, so it is the Featured Coin, and
+ * A market where SOL is up the most, so it is the Featured Coin, and
  * every other coin's 24h Change is distinct.
  */
 const solLeads: Record<string, TickerFields> = {

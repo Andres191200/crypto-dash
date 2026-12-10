@@ -1,4 +1,5 @@
 import { revalidateTag } from "next/cache";
+import { e2eHooksEnabled } from "@/config";
 import {
   CANDLE_HISTORY_CACHE_TAG,
   EVALUATION_CACHE_TAG,
@@ -11,7 +12,7 @@ import {
  * `E2E=1`.
  */
 export async function POST() {
-  if (process.env.E2E !== "1") return new Response(null, { status: 404 });
+  if (!e2eHooksEnabled()) return new Response(null, { status: 404 });
   revalidateTag(EVALUATION_CACHE_TAG, { expire: 0 });
   revalidateTag(CANDLE_HISTORY_CACHE_TAG, { expire: 0 });
   return new Response(null, { status: 204 });

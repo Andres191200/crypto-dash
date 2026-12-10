@@ -13,3 +13,13 @@ export function binanceRestUrl(): string {
 export function binanceWsUrl(): string {
   return process.env.BINANCE_WS_URL || "wss://data-stream.binance.vision";
 }
+
+/**
+ * Whether the server runs for end-to-end tests (`E2E=1`). Only then are
+ * the test-only hooks live: the route that drops the cached evaluation and
+ * the switch that crashes a section on purpose. In production they are
+ * inert.
+ */
+export function e2eHooksEnabled(): boolean {
+  return process.env.E2E === "1";
+}

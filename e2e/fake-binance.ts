@@ -98,12 +98,15 @@ export class FakeBinance {
   static async start(port = FAKE_BINANCE_PORT): Promise<FakeBinance> {
     // REST requests are answered by `handleRest`.
     const server = createServer();
-    const gate = { refusing: false };
+    const gate = { refusing: false, refusals: 0 };
     const wss = new WebSocketServer({
       server,
       path: "/stream",
       // Refuses with 451, as Binance refuses visitors from some regions.
-      verifyClient: (_, accept) => accept(!gate.refusing, 451),
+      verifyClient: (_, accept) => {
+        if (gate.refusing) gate.refusals++;
+        accept(!gate.refusing, 451);
+      },
     });
     await new Promise<void>((resolve, reject) => {
       server.once("error", reject);
@@ -115,7 +118,12 @@ export class FakeBinance {
   }
 
   /** Whether new sockets are refused; shared with the server's handshake. */
-  private gate = { refusing: false };
+  private gate = { refusing: false, refusals: 0 };
+
+  /** How many sockets have been refused. */
+  get refusals(): number {
+    return this.gate.refusals;
+  }
 
   /** Cuts every open socket abruptly, with no close frame. */
   dropConnections(): void {
@@ -152,6 +160,17 @@ export class FakeBinance {
   setCandleHistoryFails(fails: boolean): void {
     this.candleHistoryFails = fails;
   }
+
+  /**
+   * Moves the market's clock on by `ms`: Candle histories served from now
+   * on end that much later, as if time had passed since the app last
+   * fetched one.
+   */
+  advanceMarket(ms: number): void {
+    this.marketOffsetMs += ms;
+  }
+
+  private marketOffsetMs = 0;
 
   /** Whether a connected client is subscribed to `stream` now. */
   isSubscribed(stream: string): boolean {
@@ -328,7 +347,8 @@ export class FakeBinance {
     const limit = Number(url.searchParams.get("limit") ?? 500);
     const price = Number(fields.c);
     const at = (i: number) => price * (1 + 0.01 * Math.sin(i / 6));
-    const currentOpen = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const now = Date.now() + this.marketOffsetMs;
+    const currentOpen = Math.floor(now / intervalMs) * intervalMs;
     const klines = Array.from({ length: limit }, (_, i) => {
       const openTime = currentOpen - (limit - 1 - i) * intervalMs;
       const open = at(i);

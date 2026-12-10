@@ -27,6 +27,11 @@ test("the first paint shows the Featured Card for the top positive coin, with it
   );
   await expect(featured.getByText("Featured", { exact: true })).toBeVisible();
   await expect(stat(featured, "Price")).toHaveText("142.37 USDT");
+  // The snapshot is not live data: the page claims Live only once its
+  // socket opens.
+  await expect(
+    page.getByRole("status", { name: "Connection Status" }),
+  ).toHaveText("Connecting");
 
   // The chart's 96 15m Candles are in the server's HTML, in a box of fixed
   // height, so the chart is drawn in place as soon as the page hydrates.
@@ -132,7 +137,7 @@ test("the evaluation is shared: a reload is served from the server's cache", asy
   expect(fakeBinance.tickerRequests).toHaveLength(16);
 });
 
-test("a Symbol that fails is left out of the evaluation, which is not cached", async ({
+test("a Symbol that fails is left out of the evaluation, which is still shared by every visitor", async ({
   page,
   fakeBinance,
 }) => {
@@ -149,11 +154,19 @@ test("a Symbol that fails is left out of the evaluation, which is not cached", a
   await expect(stat(coinCard(page, "Solana SOL"), "Price")).toHaveText(
     "Loading",
   );
+  // The market is evaluated once: one request per Symbol, one history.
+  expect(fakeBinance.tickerRequests).toHaveLength(16);
+  expect(fakeBinance.candleRequests).toEqual(["DOGEUSDT"]);
 
+  // The partial evaluation is cached (for a shorter time than a complete
+  // one), so the next visitor sees the same Featured Coin.
   fakeBinance.setTickers(solLeads);
   await page.reload();
 
-  await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+  await expect(featuredCard(page).getByRole("heading")).toHaveText(
+    "Dogecoin DOGE",
+  );
+  expect(fakeBinance.tickerRequests).toHaveLength(16);
 });
 
 test("with Binance unreachable there is no evaluation, and that is not cached", async ({

@@ -12,6 +12,32 @@ function effectiveOpacity(locator: Locator): Promise<number> {
   });
 }
 
+test("the page claims Live only once its socket opens: until then it is Connecting, dimmed, with no Reconnecting toast", async ({
+  page,
+  fakeBinance,
+}) => {
+  await page.clock.install();
+  fakeBinance.refuseConnections();
+  await page.goto("/");
+
+  const badge = page.getByRole("status", { name: "Connection Status" });
+  const grid = page.getByRole("list", { name: "Coin Cards" });
+  await expect(badge).toHaveText("Connecting");
+  await expect.poll(() => effectiveOpacity(grid)).toBeLessThan(1);
+
+  // The first sockets are refused; the page keeps trying, still Connecting.
+  await page.clock.runFor(5_000);
+  await expect.poll(() => fakeBinance.refusals).toBeGreaterThanOrEqual(3);
+  await expect(badge).toHaveText("Connecting");
+  await expect(page.getByText("Reconnecting…")).toBeHidden();
+
+  fakeBinance.acceptConnections();
+  await page.clock.runFor(10_000);
+
+  await expect(badge).toHaveText("Live");
+  await expect.poll(() => effectiveOpacity(grid)).toBe(1);
+});
+
 test("losing the Binance socket shows Reconnecting, then Disconnected with dimmed data, and recovers to Live", async ({
   page,
   fakeBinance,

@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { CoinGrid } from "@/components/coin-grid";
 import { DashboardLayout } from "@/components/dashboard-layout";
 import { LiveDashboard } from "@/components/live-dashboard";
-import { binanceWsUrl } from "@/config";
+import { binanceWsUrl, e2eHooksEnabled } from "@/config";
 import { loadEvaluation } from "@/server/evaluation";
 import { trackedCoins } from "@/tracked-coins";
 
@@ -11,7 +11,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <DashboardLayout connection={{ status: "live", dimmed: false }}>
+        <DashboardLayout connection={{ status: "connecting", dimmed: true }}>
           <CoinGrid
             grid={{
               cards: trackedCoins.map((coin) => ({
@@ -38,6 +38,7 @@ async function RequestTimeDashboard() {
   return (
     <LiveDashboard
       binanceWsUrl={binanceWsUrl()}
+      faultSwitch={e2eHooksEnabled()}
       evaluation={await loadEvaluation()}
     />
   );

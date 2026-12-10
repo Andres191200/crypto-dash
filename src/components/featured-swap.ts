@@ -1,4 +1,4 @@
-import { flushSync } from "react-dom";
+import { asViewTransition } from "@/components/view-transition";
 import type { DashboardModel, Evaluation } from "@/dashboard/dashboard-model";
 
 /**
@@ -13,17 +13,6 @@ export function evaluateWithSwap(
 ): void {
   const featuredNow = model.view().featured?.coin.ticker ?? null;
   const swaps = evaluation !== null && evaluation.featured !== featuredNow;
-  if (
-    !swaps ||
-    typeof document.startViewTransition !== "function" ||
-    document.visibilityState === "hidden"
-  ) {
-    model.evaluate(evaluation);
-    return;
-  }
-  const transition = document.startViewTransition(() => {
-    flushSync(() => model.evaluate(evaluation));
-  });
-  // A skipped transition still applies the update; nothing to report.
-  transition.ready.catch(() => {});
+  if (swaps) asViewTransition(() => model.evaluate(evaluation));
+  else model.evaluate(evaluation);
 }

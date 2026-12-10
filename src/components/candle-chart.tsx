@@ -76,7 +76,7 @@ export function CandleChart({
         borderColor: colors.grid,
         timeVisible: true,
         tickMarkFormatter: tickMark,
-        // Resizing keeps the 24 hours in view rather than the bar width.
+        // Resizing keeps the 24 hours in view rather than each Candle's width.
         lockVisibleTimeRangeOnResize: true,
       },
       // The chart's times are UTC; show them in the visitor's time zone.
@@ -110,13 +110,13 @@ export function CandleChart({
       drawn.at(-1)?.openTime === current.openTime
     ) {
       // Only the current Candle moved: the live update.
-      series.update(bar(current));
+      series.update(chartCandle(current));
     } else {
       const decimals = priceDecimals(current.close);
       series.applyOptions({
         priceFormat: { type: "price", precision: decimals, minMove: 10 ** -decimals },
       });
-      series.setData(candles.map(bar));
+      series.setData(candles.map(chartCandle));
       if (!drawn) chartRef.current?.timeScale().fitContent();
     }
     drawnRef.current = candles;
@@ -165,7 +165,8 @@ export function ChartUnavailable() {
   );
 }
 
-function bar(candle: Candle): CandlestickData<UTCTimestamp> {
+/** A Candle as the chart takes it: its open time in UTC seconds. */
+function chartCandle(candle: Candle): CandlestickData<UTCTimestamp> {
   return {
     time: (candle.openTime / 1000) as UTCTimestamp,
     open: candle.open,

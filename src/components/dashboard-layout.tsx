@@ -5,7 +5,10 @@ import type { DashboardView } from "@/dashboard/dashboard-model";
 /**
  * The page frame: a header with the title and the Connection Status badge,
  * and the cards. Whenever the status is not Live the cards' data is dimmed,
- * so stale numbers never pass as live.
+ * so stale numbers never pass as live. While the page is first Connecting
+ * the dim is lighter: the snapshot is honest about not being live yet, and
+ * every load brightens gently to Live rather than flashing from half
+ * opacity.
  */
 export function DashboardLayout({
   connection,
@@ -26,11 +29,16 @@ export function DashboardLayout({
         <div
           // State indication: an opacity-only transition, so it stays on
           // the compositor and is kept under reduced motion.
-          className={`transition-opacity duration-200 ease-[ease] ${connection.dimmed ? "opacity-50" : ""}`}
+          className={`transition-opacity duration-200 ease-[ease] ${dim(connection)}`}
         >
           {children}
         </div>
       </main>
     </>
   );
+}
+
+function dim({ status, dimmed }: DashboardView["connection"]): string {
+  if (!dimmed) return "";
+  return status === "connecting" ? "opacity-75" : "opacity-50";
 }
