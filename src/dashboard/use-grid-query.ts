@@ -1,9 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { sameGridQuery, type GridQuery } from "@/dashboard/dashboard-model";
 import { readGridQuery, writeGridQuery } from "@/dashboard/grid-query-url";
+import { updateUrl, useHistoryNavigation } from "@/dashboard/url-state";
 
 /**
  * Keystrokes closer together than this are one search: they share a
@@ -27,14 +28,10 @@ export function useGridQuery(): [GridQuery, (next: GridQuery) => void] {
   /** When the visitor last edited the search, epoch ms. */
   const lastSearchEditAt = useRef(-Infinity);
 
-  useEffect(() => {
-    const followHistory = () => {
-      lastSearchEditAt.current = -Infinity;
-      setQueryState(readGridQuery(new URLSearchParams(window.location.search)));
-    };
-    window.addEventListener("popstate", followHistory);
-    return () => window.removeEventListener("popstate", followHistory);
-  }, []);
+  useHistoryNavigation((params) => {
+    lastSearchEditAt.current = -Infinity;
+    setQueryState(readGridQuery(params));
+  });
 
   function setQuery(next: GridQuery) {
     if (sameGridQuery(query, next)) return;
@@ -44,12 +41,9 @@ export function useGridQuery(): [GridQuery, (next: GridQuery) => void] {
       searchEdit && now - lastSearchEditAt.current < TYPING_PAUSE_MS;
     lastSearchEditAt.current = searchEdit ? now : -Infinity;
 
-    const params = new URLSearchParams(window.location.search);
-    writeGridQuery(params, next);
-    const search = params.toString();
-    const url = search ? `?${search}` : window.location.pathname;
-    if (stillTyping) window.history.replaceState(null, "", url);
-    else window.history.pushState(null, "", url);
+    updateUrl((params) => writeGridQuery(params, next), {
+      replace: stillTyping,
+    });
     setQueryState(next);
   }
 

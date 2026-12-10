@@ -1,12 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   readCandleInterval,
   writeCandleInterval,
 } from "@/dashboard/candle-interval-url";
 import type { CandleInterval } from "@/dashboard/dashboard-model";
+import { updateUrl, useHistoryNavigation } from "@/dashboard/url-state";
 
 /**
  * The Featured Card's Candle interval, kept in the URL. It starts from the
@@ -22,25 +23,11 @@ export function useCandleInterval(): [
     readCandleInterval(searchParams),
   );
 
-  useEffect(() => {
-    const followHistory = () =>
-      setIntervalState(
-        readCandleInterval(new URLSearchParams(window.location.search)),
-      );
-    window.addEventListener("popstate", followHistory);
-    return () => window.removeEventListener("popstate", followHistory);
-  }, []);
+  useHistoryNavigation((params) => setIntervalState(readCandleInterval(params)));
 
   function selectInterval(next: CandleInterval) {
     if (next === interval) return;
-    const params = new URLSearchParams(window.location.search);
-    writeCandleInterval(params, next);
-    const search = params.toString();
-    window.history.pushState(
-      null,
-      "",
-      search ? `?${search}` : window.location.pathname,
-    );
+    updateUrl((params) => writeCandleInterval(params, next));
     setIntervalState(next);
   }
 
