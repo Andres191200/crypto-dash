@@ -1,5 +1,5 @@
 import { readBinanceMessage, type Ticker24h } from "@/dashboard/binance-message";
-import type { TrackedCoin } from "@/tracked-coins";
+import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 /** The source of time for the dashboard model; injected so tests control it. */
 export type Clock = { now(): number };
@@ -27,6 +27,12 @@ export type CardData =
 
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
 
+/** The Featured Card: the Featured Coin, with the same live stats as a Coin Card. */
+export type FeaturedCardView = CoinCardView & {
+  /** When the Featured Coin was chosen: the evaluation time, epoch ms. */
+  featuredSince: number;
+};
+
 /**
  * Whether the dashboard is receiving live market data. Whenever it is not
  * Live, card data is dimmed so stale numbers never pass as live.
@@ -34,6 +40,9 @@ export type CoinCardView = { coin: TrackedCoin; data: CardData };
 export type ConnectionStatus = "live" | "reconnecting" | "disconnected";
 
 export type DashboardView = {
+  /** The Featured Card, or `null` when there is no Featured Coin. */
+  featured: FeaturedCardView | null;
+  /** The Coin Cards of every Tracked Coin except the Featured Coin. */
   grid: { cards: readonly CoinCardView[] };
   connection: { status: ConnectionStatus; dimmed: boolean };
   /**
@@ -45,12 +54,31 @@ export type DashboardView = {
 };
 
 /**
+ * The server's evaluation of the market: the Featured Coin it chose with
+ * `selectFeaturedCoin`, when, and the 24-hour tickers it chose from. Plain
+ * data, so it crosses from the server to the browser as is.
+ */
+export type Evaluation = {
+  /** The Featured Coin's ticker, or `null` when no coin was up. */
+  featured: Ticker | null;
+  /** When the server evaluated, epoch ms. */
+  evaluatedAt: number;
+  /** The 24-hour ticker of each Symbol; a Symbol that failed is absent. */
+  tickers: Partial<Record<CoinSymbol, Ticker24h>>;
+};
+
+/**
  * The dashboard model: all product logic, with no React, network or real
  * clock. Its methods don't rely on `this`, so they can be passed around.
  */
 export type DashboardModel = {
   /** Feed one raw WebSocket message, in Binance's wire shape. */
   receive(raw: string): void;
+  /**
+   * Take a new server evaluation. Only a newer one replaces the current
+   * Featured Coin; `null` (no evaluation) keeps it until there is one.
+   */
+  evaluate(evaluation: Evaluation | null): void;
   /** The socket the view asked for has opened. */
   socketOpened(): void;
   /**
@@ -91,17 +119,23 @@ const STALLED_AFTER_MS = 10_000;
 export function createDashboardModel({
   coins,
   clock,
+  evaluation = null,
   logUnreadable = () => {},
 }: {
   /** The Tracked Coins, in Default Order. */
   coins: readonly TrackedCoin[];
   clock: Clock;
+  /** The server's evaluation, or `null` when there is none. */
+  evaluation?: Evaluation | null;
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
   const missingAt = clock.now() + MISSING_AFTER_MS;
   const trackedSymbols = new Set<string>(coins.map((coin) => coin.symbol));
+  /** The latest @ticker data from the live stream, by Symbol. */
   const tickers = new Map<string, Ticker24h>();
+  /** The latest evaluation; its ticker snapshot stands in for live data. */
+  let latest = evaluation;
   let waitedTooLong = false;
   let status: ConnectionStatus = "live";
   let attempt = 1;
@@ -158,19 +192,26 @@ export function createDashboardModel({
   }
 
   function render(): DashboardView {
+    const featuredCoin = coins.find((coin) => coin.ticker === latest?.featured);
     return {
+      featured:
+        latest && featuredCoin
+          ? { ...cardView(featuredCoin), featuredSince: latest.evaluatedAt }
+          : null,
       grid: {
-        cards: coins.map((coin) => {
-          const ticker = tickers.get(coin.symbol);
-          const data: CardData = ticker
-            ? { state: "present", stats: formatStats(ticker) }
-            : { state: waitedTooLong ? "missing" : "loading" };
-          return { coin, data };
-        }),
+        cards: coins.filter((coin) => coin !== featuredCoin).map(cardView),
       },
       connection: { status, dimmed: status !== "live" },
       socket,
     };
+  }
+
+  function cardView(coin: TrackedCoin): CoinCardView {
+    const ticker = tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+    const data: CardData = ticker
+      ? { state: "present", stats: formatStats(ticker) }
+      : { state: waitedTooLong ? "missing" : "loading" };
+    return { coin, data };
   }
 
   return {
@@ -191,6 +232,12 @@ export function createDashboardModel({
           tickers.set(message.symbol, message.ticker);
           changed();
       }
+    },
+    evaluate(evaluation) {
+      if (!evaluation) return;
+      if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
+      latest = evaluation;
+      changed();
     },
     socketOpened() {
       if (socket === null) return;
@@ -248,6 +295,26 @@ export function createDashboardModel({
       return () => listeners.delete(listener);
     },
   };
+}
+
+/**
+ * Featured Coin selection: the Tracked Coin with the highest 24h Change
+ * strictly above 0. The server evaluates with this same function.
+ */
+export function selectFeaturedCoin(
+  coins: readonly TrackedCoin[],
+  tickers: Partial<Record<CoinSymbol, Ticker24h>>,
+): TrackedCoin | null {
+  let featured: TrackedCoin | null = null;
+  let highest = 0;
+  for (const coin of coins) {
+    const change = tickers[coin.symbol]?.changePercent;
+    if (change !== undefined && change > highest) {
+      featured = coin;
+      highest = change;
+    }
+  }
+  return featured;
 }
 
 function formatStats(ticker: Ticker24h): CoinStats {

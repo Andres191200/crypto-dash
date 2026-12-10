@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/skeleton";
 import type { CardData, CoinCardView, CoinStats } from "@/dashboard/dashboard-model";
 import { QUOTE_ASSET } from "@/tracked-coins";
 
-const changeColor: Record<CoinStats["direction"], string> = {
+export const changeColor: Record<CoinStats["direction"], string> = {
   up: "text-up",
   down: "text-down",
   flat: "text-muted",
@@ -82,7 +82,7 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
 }
 
 /** One stat: a skeleton while loading, "—" when missing, else the value. */
-function StatValue({
+export function StatValue({
   data,
   skeleton,
   children,
@@ -107,6 +107,6 @@ function StatValue({
   }
 }
 
-function QuoteAsset() {
+export function QuoteAsset() {
   return <span className="text-xs font-normal text-muted">{QUOTE_ASSET}</span>;
 }
