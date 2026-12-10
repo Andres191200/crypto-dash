@@ -1,12 +1,15 @@
 /**
  * Reading raw messages from Binance's combined-stream WebSocket, and its
- * REST 24-hour ticker and Candles. Every message is checked against the wire shape we
+ * REST 24h stats and Candles. Every message is checked against the wire shape we
  * rely on, so an upstream format change is discarded instead of breaking
  * the dashboard.
  */
 
-/** The latest rolling 24-hour ticker of one Symbol, as numbers. */
-export type Ticker24h = {
+/**
+ * The 24h stats of one Symbol over the rolling 24 hours ending now, as
+ * numbers; Binance calls them its 24-hour ticker.
+ */
+export type Stats24h = {
   lastPrice: number;
   /** 24h Change as a percentage, e.g. `-4.924`. */
   changePercent: number;
@@ -32,7 +35,7 @@ export type Candle = {
 };
 
 export type BinanceMessage =
-  | { kind: "ticker"; symbol: string; ticker: Ticker24h }
+  | { kind: "stats24h"; symbol: string; stats: Stats24h }
   /** A Candle as it stands now; `closed` once its interval has ended. */
   | {
       kind: "candle";
@@ -69,7 +72,7 @@ export function readBinanceMessage(raw: string): BinanceMessage {
   // any other.
   if (data.e === "serverShutdown") return { kind: "ignored" };
 
-  if (data.e === "24hrTicker") return readTicker(data);
+  if (data.e === "24hrTicker") return readStats24h(data);
   if (data.e === "kline") return readCandle(data);
   return unreadable(`unexpected event ${JSON.stringify(data.e)}`);
 }
@@ -107,7 +110,7 @@ function readCandle(data: Record<string, unknown>): BinanceMessage {
   };
 }
 
-function readTicker(data: Record<string, unknown>): BinanceMessage {
+function readStats24h(data: Record<string, unknown>): BinanceMessage {
   const symbol = data.s;
   const lastPrice = decimal(data.c);
   const changePercent = decimal(data.P);
@@ -125,9 +128,9 @@ function readTicker(data: Record<string, unknown>): BinanceMessage {
     return unreadable("@ticker message with missing or malformed fields");
   }
   return {
-    kind: "ticker",
+    kind: "stats24h",
     symbol,
-    ticker: { lastPrice, changePercent, high, low, quoteVolume },
+    stats: { lastPrice, changePercent, high, low, quoteVolume },
   };
 }
 
@@ -135,7 +138,7 @@ function readTicker(data: Record<string, unknown>): BinanceMessage {
  * Reads the body of a REST `GET /api/v3/ticker/24hr?symbol=...` response;
  * `null` when it doesn't have the shape we rely on.
  */
-export function readTicker24hResponse(body: unknown): Ticker24h | null {
+export function readStats24hResponse(body: unknown): Stats24h | null {
   if (!isRecord(body)) return null;
   const lastPrice = decimal(body.lastPrice);
   const changePercent = decimal(body.priceChangePercent);

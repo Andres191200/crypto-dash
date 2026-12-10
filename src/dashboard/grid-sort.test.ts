@@ -7,7 +7,7 @@ import {
   type Evaluation,
   type GridQuery,
 } from "@/dashboard/dashboard-model";
-import type { Ticker24h } from "@/dashboard/binance-message";
+import type { Stats24h } from "@/dashboard/binance-message";
 import { trackedCoins, type Ticker } from "@/tracked-coins";
 
 /** 12:04:00 UTC on 2026-12-10, when the server evaluated. */
@@ -20,7 +20,7 @@ function fakeClock(start = EVALUATED_AT + 2_000) {
   return { clock, advance: (ms: number) => (now += ms) };
 }
 
-function stats(changePercent: number, quoteVolume: number): Ticker24h {
+function stats(changePercent: number, quoteVolume: number): Stats24h {
   return { lastPrice: 10, changePercent, high: 11, low: 9, quoteVolume };
 }
 
@@ -31,7 +31,7 @@ function stats(changePercent: number, quoteVolume: number): Ticker24h {
 const redDay: Evaluation = {
   featured: null,
   evaluatedAt: EVALUATED_AT,
-  tickers: {
+  stats: {
     BTCUSDT: stats(-0.5, 1_700_000_000),
     ETHUSDT: stats(-2.1, 1_000_000_000),
     BNBUSDT: stats(-1.2, 400_000_000),
@@ -277,8 +277,8 @@ describe("sorting the grid", () => {
       const { model } = newDashboard({
         evaluation: {
           ...redDay,
-          tickers: {
-            ...redDay.tickers,
+          stats: {
+            ...redDay.stats,
             UNIUSDT: level,
             ETHUSDT: level,
             SOLUSDT: level,
@@ -298,10 +298,10 @@ describe("sorting the grid", () => {
   test.each<GridQuery["direction"]>(["desc", "asc"])(
     "coins with no data yet go last, in Default Order (%s)",
     (direction) => {
-      const tickers = { ...redDay.tickers };
-      delete tickers.BTCUSDT;
-      delete tickers.DOGEUSDT;
-      const { model } = newDashboard({ evaluation: { ...redDay, tickers } });
+      const someMissing = { ...redDay.stats };
+      delete someMissing.BTCUSDT;
+      delete someMissing.DOGEUSDT;
+      const { model } = newDashboard({ evaluation: { ...redDay, stats: someMissing } });
 
       model.setQuery({ search: "", sort: "change", direction } as GridQuery);
 
@@ -325,7 +325,7 @@ describe("the Featured Card", () => {
   const solFeatured: Evaluation = {
     ...redDay,
     featured: "SOL",
-    tickers: { ...redDay.tickers, SOLUSDT: stats(7.81, 1_200_000_000) },
+    stats: { ...redDay.stats, SOLUSDT: stats(7.81, 1_200_000_000) },
   };
 
   test.each<GridQuery>([

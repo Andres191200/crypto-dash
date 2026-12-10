@@ -69,7 +69,7 @@ function candleMessage(
   });
 }
 
-const solTicker = {
+const solStats = {
   lastPrice: 142.37,
   changePercent: 7.81,
   high: 144.1,
@@ -80,7 +80,7 @@ const solTicker = {
 const solFeatured: Evaluation = {
   featured: "SOL",
   evaluatedAt: EVALUATED_AT,
-  tickers: { SOLUSDT: solTicker },
+  stats: { SOLUSDT: solStats },
   candles: history(142),
 };
 
@@ -378,7 +378,7 @@ describe("a new Featured Coin", () => {
   const dogeFeatured: Evaluation = {
     featured: "DOGE",
     evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-    tickers: {
+    stats: {
       DOGEUSDT: {
         lastPrice: 0.17345,
         changePercent: 9.6,
@@ -436,7 +436,7 @@ describe("the market streams", () => {
       newDashboard({
         featured: null,
         evaluatedAt: EVALUATED_AT,
-        tickers: {},
+        stats: {},
         candles: null,
       }).view().streams,
     ).toEqual(tickerStreams);
@@ -448,7 +448,7 @@ describe("the market streams", () => {
     model.evaluate({
       featured: "DOGE",
       evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-      tickers: {},
+      stats: {},
       candles: history(0.17),
     });
 

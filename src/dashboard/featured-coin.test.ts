@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { Ticker24h } from "@/dashboard/binance-message";
+import type { Stats24h } from "@/dashboard/binance-message";
 import {
   createDashboardModel,
   selectFeaturedCoin,
@@ -8,8 +8,8 @@ import {
 } from "@/dashboard/dashboard-model";
 import { trackedCoins, type CoinSymbol, type Ticker } from "@/tracked-coins";
 
-/** A 24-hour ticker whose only interesting field is its 24h Change. */
-function tickerWithChange(changePercent: number): Ticker24h {
+/** 24h stats whose only interesting field is its 24h Change. */
+function statsWithChange(changePercent: number): Stats24h {
   return {
     lastPrice: 100,
     changePercent,
@@ -19,14 +19,14 @@ function tickerWithChange(changePercent: number): Ticker24h {
   };
 }
 
-/** A ticker snapshot from 24h Changes keyed by Symbol. */
+/** A 24h stats snapshot from 24h Changes keyed by Symbol. */
 function snapshot(
   changes: Partial<Record<CoinSymbol, number>>,
-): Partial<Record<CoinSymbol, Ticker24h>> {
+): Partial<Record<CoinSymbol, Stats24h>> {
   return Object.fromEntries(
     Object.entries(changes).map(([symbol, change]) => [
       symbol,
-      tickerWithChange(change),
+      statsWithChange(change),
     ]),
   );
 }
@@ -96,7 +96,7 @@ describe("the Featured Card", () => {
   const solFeatured: Evaluation = {
     featured: "SOL",
     evaluatedAt: EVALUATED_AT,
-    tickers: {
+    stats: {
       BTCUSDT: {
         lastPrice: 47432.18,
         changePercent: 1.2,
@@ -144,7 +144,7 @@ describe("the Featured Card", () => {
     );
   });
 
-  test("the ticker snapshot seeds the Coin Cards, so they have data from the start", () => {
+  test("the 24h stats snapshot seeds the Coin Cards, so they have data from the start", () => {
     const { model } = newDashboard(solFeatured);
 
     const [btc, eth] = model.view().grid.cards;
@@ -159,7 +159,7 @@ describe("the Featured Card", () => {
     const { model } = newDashboard({
       featured: null,
       evaluatedAt: EVALUATED_AT,
-      tickers: { BTCUSDT: solFeatured.tickers.BTCUSDT },
+      stats: { BTCUSDT: solFeatured.stats.BTCUSDT },
       candles: null,
     });
 
@@ -177,7 +177,7 @@ describe("the Featured Card", () => {
   test("the Featured Card follows the live stream", () => {
     const { model } = newDashboard(solFeatured);
 
-    model.receive(solTicker({ c: "150.02000000", P: "9.104" }));
+    model.receive(solStats({ c: "150.02000000", P: "9.104" }));
 
     expect(model.view().featured?.data).toEqual({
       state: "present",
@@ -189,7 +189,7 @@ describe("the Featured Card", () => {
     const { model, advance } = newDashboard(solFeatured);
 
     advance(60_000);
-    model.receive(solTicker({ c: "128.80000000", P: "-2.513" }));
+    model.receive(solStats({ c: "128.80000000", P: "-2.513" }));
     model.tick();
 
     const featured = model.view().featured;
@@ -206,7 +206,7 @@ describe("a new evaluation", () => {
   const solFeatured: Evaluation = {
     featured: "SOL",
     evaluatedAt: EVALUATED_AT,
-    tickers: {
+    stats: {
       SOLUSDT: {
         lastPrice: 142.37,
         changePercent: 7.81,
@@ -221,7 +221,7 @@ describe("a new evaluation", () => {
   const dogeFeatured: Evaluation = {
     featured: "DOGE",
     evaluatedAt: halfAnHourLater,
-    tickers: {
+    stats: {
       SOLUSDT: {
         lastPrice: 133.5,
         changePercent: 1.4,
@@ -263,7 +263,7 @@ describe("a new evaluation", () => {
     model.evaluate({
       featured: null,
       evaluatedAt: halfAnHourLater,
-      tickers: {},
+      stats: {},
       candles: null,
     });
 
@@ -273,7 +273,7 @@ describe("a new evaluation", () => {
 
   test("seeds only Coin Cards the live stream has not filled yet", () => {
     const { model } = newDashboard(solFeatured);
-    model.receive(solTicker({ c: "150.02000000", P: "9.104" }));
+    model.receive(solStats({ c: "150.02000000", P: "9.104" }));
 
     model.evaluate(dogeFeatured);
 
@@ -321,7 +321,7 @@ describe("a new evaluation", () => {
 });
 
 /** A SOLUSDT `@ticker` message in Binance's combined-stream wire shape. */
-function solTicker({ c, P }: { c: string; P: string }): string {
+function solStats({ c, P }: { c: string; P: string }): string {
   return JSON.stringify({
     stream: "solusdt@ticker",
     data: {

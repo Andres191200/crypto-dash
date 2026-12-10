@@ -1,7 +1,7 @@
 import {
   readBinanceMessage,
   type Candle,
-  type Ticker24h,
+  type Stats24h,
 } from "@/dashboard/binance-message";
 import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
@@ -132,7 +132,7 @@ export type DashboardView = {
 
 /**
  * The server's evaluation of the market: the Featured Coin it chose with
- * `selectFeaturedCoin`, when, and the 24-hour tickers it chose from. Plain
+ * `selectFeaturedCoin`, when, and the 24h stats it chose from. Plain
  * data, so it crosses from the server to the browser as is.
  */
 export type Evaluation = {
@@ -140,8 +140,8 @@ export type Evaluation = {
   featured: Ticker | null;
   /** When the server evaluated, epoch ms. */
   evaluatedAt: number;
-  /** The 24-hour ticker of each Symbol; a Symbol that failed is absent. */
-  tickers: Partial<Record<CoinSymbol, Ticker24h>>;
+  /** The 24h stats of each Symbol; a Symbol that failed is absent. */
+  stats: Partial<Record<CoinSymbol, Stats24h>>;
   /**
    * The Featured Coin's last 24 hours of 15m Candles, oldest first, the last
    * one still open; `null` when there is no Featured Coin or its Candle
@@ -327,9 +327,9 @@ export function createDashboardModel({
   const tickerStreams = coins.map(
     (coin) => `${coin.symbol.toLowerCase()}@ticker`,
   );
-  /** The latest @ticker data from the live stream, by Symbol. */
-  const tickers = new Map<string, Ticker24h>();
-  /** The latest evaluation; its ticker snapshot stands in for live data. */
+  /** The latest 24h stats from the live @ticker stream, by Symbol. */
+  const liveStats = new Map<string, Stats24h>();
+  /** The latest evaluation; its 24h stats snapshot stands in for live data. */
   let latest = evaluation;
   let candleInterval = initialInterval;
   /**
@@ -530,12 +530,12 @@ export function createDashboardModel({
 
   /** The coins with no value yet for a live sort to sort by. */
   function coinsWithoutSortValue(): TrackedCoin[] {
-    return sortsByLiveValue() ? coins.filter((coin) => !tickerOf(coin)) : [];
+    return sortsByLiveValue() ? coins.filter((coin) => !statsOf(coin)) : [];
   }
 
   /** Coins that went last for lack of data have it now: settle soon. */
   function noticeFirstData() {
-    if (sortedWithoutData.some((coin) => tickerOf(coin))) unsettled = true;
+    if (sortedWithoutData.some((coin) => statsOf(coin))) unsettled = true;
   }
 
   /**
@@ -547,8 +547,8 @@ export function createDashboardModel({
     const { sort, direction } = query;
     const sign = direction === "asc" ? 1 : -1;
     const value = (coin: TrackedCoin): number | undefined => {
-      const ticker = tickerOf(coin);
-      return sort === "change" ? ticker?.changePercent : ticker?.quoteVolume;
+      const stats = statsOf(coin);
+      return sort === "change" ? stats?.changePercent : stats?.quoteVolume;
     };
     // `sort` is stable, so ties keep the order they came in.
     return [...unsorted].sort((a, b) => {
@@ -561,9 +561,9 @@ export function createDashboardModel({
     });
   }
 
-  /** A coin's latest 24-hour ticker: live, else the evaluation's. */
-  function tickerOf(coin: TrackedCoin): Ticker24h | undefined {
-    return tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+  /** A coin's latest 24h stats: live, else the evaluation's. */
+  function statsOf(coin: TrackedCoin): Stats24h | undefined {
+    return liveStats.get(coin.symbol) ?? latest?.stats[coin.symbol];
   }
 
   /**
@@ -582,9 +582,9 @@ export function createDashboardModel({
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
-    const ticker = tickerOf(coin);
-    const data: CardData = ticker
-      ? { state: "present", stats: formatStats(ticker) }
+    const stats = statsOf(coin);
+    const data: CardData = stats
+      ? { state: "present", stats: formatStats(stats) }
       : { state: waitedTooLong ? "missing" : "loading" };
     return { coin, data };
   }
@@ -599,12 +599,12 @@ export function createDashboardModel({
         case "unreadable":
           logUnreadable(raw, message.reason);
           return;
-        case "ticker":
+        case "stats24h":
           if (!trackedSymbols.has(message.symbol)) {
             logUnreadable(raw, `${message.symbol} is not a Tracked Coin`);
             return;
           }
-          tickers.set(message.symbol, message.ticker);
+          liveStats.set(message.symbol, message.stats);
           noticeFirstData();
           changed();
           return;
@@ -782,12 +782,12 @@ function matches(coin: TrackedCoin, { search }: GridQuery): boolean {
  */
 export function selectFeaturedCoin(
   coins: readonly TrackedCoin[],
-  tickers: Partial<Record<CoinSymbol, Ticker24h>>,
+  stats: Partial<Record<CoinSymbol, Stats24h>>,
 ): TrackedCoin | null {
   let featured: TrackedCoin | null = null;
   let highest = 0;
   for (const coin of coins) {
-    const change = tickers[coin.symbol]?.changePercent;
+    const change = stats[coin.symbol]?.changePercent;
     if (change !== undefined && change > highest) {
       featured = coin;
       highest = change;
@@ -796,16 +796,16 @@ export function selectFeaturedCoin(
   return featured;
 }
 
-function formatStats(ticker: Ticker24h): CoinStats {
+function formatStats(stats: Stats24h): CoinStats {
   return {
-    price: formatPrice(ticker.lastPrice),
-    ...formatChange(ticker.changePercent),
-    high: formatPrice(ticker.high),
-    low: formatPrice(ticker.low),
+    price: formatPrice(stats.lastPrice),
+    ...formatChange(stats.changePercent),
+    high: formatPrice(stats.high),
+    low: formatPrice(stats.low),
     volume: new Intl.NumberFormat("en-US", {
       notation: "compact",
       maximumFractionDigits: 1,
-    }).format(ticker.quoteVolume),
+    }).format(stats.quoteVolume),
   };
 }
 

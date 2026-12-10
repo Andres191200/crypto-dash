@@ -2,9 +2,9 @@ import { cacheLife, cacheTag } from "next/cache";
 import { binanceRestUrl } from "@/config";
 import {
   readCandlesResponse,
-  readTicker24hResponse,
+  readStats24hResponse,
   type Candle,
-  type Ticker24h,
+  type Stats24h,
 } from "@/dashboard/binance-message";
 import {
   CANDLES_IN_24_HOURS,
@@ -81,7 +81,7 @@ async function cachedEvaluation(restUrl: string): Promise<Evaluation> {
 
 /** What came of evaluating the market. */
 type MarketEvaluation =
-  /** Every 24-hour ticker request failed: there is no evaluation. */
+  /** Every 24h stats request failed: there is no evaluation. */
   | { outcome: "unreachable"; evaluation: null }
   /** The Featured Coin's Candle history failed; its chart is unavailable. */
   | { outcome: "chart-failed"; evaluation: Evaluation }
@@ -90,7 +90,7 @@ type MarketEvaluation =
   | { outcome: "complete"; evaluation: Evaluation };
 
 /**
- * Evaluates the market: fetches each Symbol's 24-hour ticker, one request
+ * Evaluates the market: fetches each Symbol's 24h stats, one request
  * per Symbol, since Binance rejects a multi-Symbol request outright when any
  * one Symbol is invalid, selects the Featured Coin from those that
  * succeeded, and fetches its Candle history. A Symbol that fails is left
@@ -100,22 +100,22 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
   const results = await Promise.all(
     trackedCoins.map(async (coin) => ({
       symbol: coin.symbol,
-      ticker: await fetchTicker24h(restUrl, coin.symbol),
+      stats: await fetchStats24h(restUrl, coin.symbol),
     })),
   );
-  const tickers: Partial<Record<CoinSymbol, Ticker24h>> = {};
-  for (const { symbol, ticker } of results) {
-    if (ticker) tickers[symbol] = ticker;
+  const stats: Partial<Record<CoinSymbol, Stats24h>> = {};
+  for (const { symbol, stats: symbolStats } of results) {
+    if (symbolStats) stats[symbol] = symbolStats;
   }
-  const succeeded = Object.keys(tickers).length;
+  const succeeded = Object.keys(stats).length;
 
   if (succeeded === 0) {
     logEvent("error", "binance_unreachable", {
-      detail: "Every 24-hour ticker request failed; there is no evaluation",
+      detail: "Every 24h stats request failed; there is no evaluation",
     });
     return { outcome: "unreachable", evaluation: null };
   }
-  const featured = selectFeaturedCoin(trackedCoins, tickers);
+  const featured = selectFeaturedCoin(trackedCoins, stats);
   // The chart shows the move that made the coin featured.
   const candles = featured
     ? await fetchCandleHistory(restUrl, featured.symbol, DEFAULT_CANDLE_INTERVAL)
@@ -123,7 +123,7 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
   const evaluation: Evaluation = {
     featured: featured?.ticker ?? null,
     evaluatedAt: Date.now(),
-    tickers,
+    stats,
     candles,
   };
   if (featured && candles === null) {
@@ -176,10 +176,10 @@ async function cachedCandleHistory(
 async function fetchCandleHistory(
   restUrl: string,
   symbol: CoinSymbol,
-  name: CandleInterval,
+  interval: CandleInterval,
 ): Promise<Candle[] | null> {
-  const count = CANDLES_IN_24_HOURS[name];
-  const url = `${restUrl.replace(/\/$/, "")}/api/v3/klines?symbol=${symbol}&interval=${name}&limit=${count}`;
+  const count = CANDLES_IN_24_HOURS[interval];
+  const url = `${restUrl.replace(/\/$/, "")}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${count}`;
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -187,7 +187,7 @@ async function fetchCandleHistory(
     if (!response.ok) {
       logEvent("error", "candle_history_failed", {
         symbol,
-        interval: name,
+        interval,
         status: response.status,
         body: (await response.text()).slice(0, 200),
       });
@@ -195,44 +195,47 @@ async function fetchCandleHistory(
     }
     const candles = readCandlesResponse(await response.json());
     if (!candles) {
-      logEvent("error", "candle_history_unreadable", { symbol, interval: name });
+      logEvent("error", "candle_history_unreadable", { symbol, interval });
     }
     return candles;
   } catch (error) {
     logEvent("error", "candle_history_failed", {
       symbol,
-      interval: name,
+      interval,
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
   }
 }
 
-/** One Symbol's 24-hour ticker from Binance REST, or `null` on failure. */
-async function fetchTicker24h(
+/**
+ * One Symbol's 24h stats from Binance REST (its 24-hour ticker), or `null`
+ * on failure.
+ */
+async function fetchStats24h(
   restUrl: string,
   symbol: CoinSymbol,
-): Promise<Ticker24h | null> {
+): Promise<Stats24h | null> {
   const url = `${restUrl.replace(/\/$/, "")}/api/v3/ticker/24hr?symbol=${symbol}`;
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
-      logEvent("error", "ticker_request_failed", {
+      logEvent("error", "stats_24h_request_failed", {
         symbol,
         status: response.status,
         body: (await response.text()).slice(0, 200),
       });
       return null;
     }
-    const ticker = readTicker24hResponse(await response.json());
-    if (!ticker) {
-      logEvent("error", "ticker_unreadable", { symbol });
+    const stats = readStats24hResponse(await response.json());
+    if (!stats) {
+      logEvent("error", "stats_24h_unreadable", { symbol });
     }
-    return ticker;
+    return stats;
   } catch (error) {
-    logEvent("error", "ticker_request_failed", {
+    logEvent("error", "stats_24h_request_failed", {
       symbol,
       error: error instanceof Error ? error.message : String(error),
     });

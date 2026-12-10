@@ -78,7 +78,7 @@ function candleMessage(
 const solFeatured: Evaluation = {
   featured: "SOL",
   evaluatedAt: EVALUATED_AT,
-  tickers: {
+  stats: {
     SOLUSDT: {
       lastPrice: 142.37,
       changePercent: 7.81,
@@ -292,7 +292,7 @@ describe("a new Featured Coin", () => {
   const dogeFeatured: Evaluation = {
     featured: "DOGE",
     evaluatedAt: EVALUATED_AT + 30 * MINUTE,
-    tickers: {},
+    stats: {},
     candles: history(0.17, 15 * MINUTE),
   };
 

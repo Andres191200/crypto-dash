@@ -14,7 +14,7 @@ const EVALUATED_AT = Date.UTC(2026, 11, 10, 12, 4);
 const solFeatured: Evaluation = {
   featured: "SOL",
   evaluatedAt: EVALUATED_AT,
-  tickers: {
+  stats: {
     SOLUSDT: {
       lastPrice: 142.37,
       changePercent: 7.81,
