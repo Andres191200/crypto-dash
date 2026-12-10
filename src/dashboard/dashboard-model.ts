@@ -31,6 +31,10 @@ export type DashboardView = {
   grid: { cards: readonly CoinCardView[] };
 };
 
+/**
+ * The dashboard model: all product logic, with no React, network or real
+ * clock. Its methods don't rely on `this`, so they can be passed around.
+ */
 export type DashboardModel = {
   /** Feed one raw WebSocket message, in Binance's wire shape. */
   receive(raw: string): void;

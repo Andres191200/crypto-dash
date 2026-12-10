@@ -1,10 +1,18 @@
+import type { ReactNode } from "react";
 import { Skeleton } from "@/components/skeleton";
-import type { TrackedCoin } from "@/tracked-coins";
+import type { CardData, CoinCardView, CoinStats } from "@/dashboard/dashboard-model";
+import { QUOTE_ASSET } from "@/tracked-coins";
 
-const secondaryStats = ["24h High", "24h Low", "24h Volume"] as const;
+const changeColor: Record<CoinStats["direction"], string> = {
+  up: "text-up",
+  down: "text-down",
+  flat: "text-muted",
+};
 
 /** The compact card showing one Tracked Coin's 24-hour stats. */
-export function CoinCard({ coin }: { coin: TrackedCoin }) {
+export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
+  const stats = data.state === "present" ? data.stats : null;
+
   return (
     <article className="flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4">
       <div className="flex items-center gap-3">
@@ -23,33 +31,82 @@ export function CoinCard({ coin }: { coin: TrackedCoin }) {
         </h2>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm tabular-nums">
         <div className="col-span-2 flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1">
+          <div className="flex min-w-0 flex-col gap-1">
             <dt className="text-xs text-muted">Price</dt>
-            <dd>
-              <Skeleton className="h-7 w-28" />
+            <dd className="h-7 text-xl leading-7 font-medium">
+              <StatValue data={data} skeleton="w-28">
+                {stats?.price} <QuoteAsset />
+              </StatValue>
             </dd>
           </div>
           <div className="flex flex-col items-end gap-1">
             <dt className="text-xs text-muted">24h Change</dt>
-            <dd>
-              <Skeleton className="h-5 w-14" />
+            <dd
+              className={`h-5 leading-5 font-medium ${stats ? changeColor[stats.direction] : ""}`}
+            >
+              <StatValue data={data} skeleton="w-14">
+                {stats?.change}
+              </StatValue>
             </dd>
           </div>
         </div>
-        {secondaryStats.map((stat) => (
-          <div
-            key={stat}
-            className="flex flex-col gap-1 last:col-span-2 last:flex-row last:items-center last:justify-between"
-          >
-            <dt className="text-xs text-muted">{stat}</dt>
-            <dd>
-              <Skeleton className="h-4 w-20" />
-            </dd>
-          </div>
-        ))}
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted">24h High</dt>
+          <dd className="h-4 leading-4">
+            <StatValue data={data} skeleton="w-20">
+              {stats?.high}
+            </StatValue>
+          </dd>
+        </div>
+        <div className="flex flex-col gap-1">
+          <dt className="text-xs text-muted">24h Low</dt>
+          <dd className="h-4 leading-4">
+            <StatValue data={data} skeleton="w-20">
+              {stats?.low}
+            </StatValue>
+          </dd>
+        </div>
+        <div className="col-span-2 flex items-center justify-between gap-1">
+          <dt className="text-xs text-muted">24h Volume</dt>
+          <dd className="h-4 leading-4">
+            <StatValue data={data} skeleton="w-20">
+              {stats?.volume} <QuoteAsset />
+            </StatValue>
+          </dd>
+        </div>
       </dl>
     </article>
   );
+}
+
+/** One stat: a skeleton while loading, "—" when missing, else the value. */
+function StatValue({
+  data,
+  skeleton,
+  children,
+}: {
+  data: CardData;
+  /** The skeleton's width, sized like the value it stands in for. */
+  skeleton: string;
+  children: ReactNode;
+}) {
+  switch (data.state) {
+    case "loading":
+      return <Skeleton className={`h-full ${skeleton}`} />;
+    case "missing":
+      return (
+        <span className="text-muted">
+          <span aria-hidden>—</span>
+          <span className="sr-only">No data</span>
+        </span>
+      );
+    case "present":
+      return children;
+  }
+}
+
+function QuoteAsset() {
+  return <span className="text-xs font-normal text-muted">{QUOTE_ASSET}</span>;
 }

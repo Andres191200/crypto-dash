@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("shows a Coin Card for each of the 16 Tracked Coins in Default Order", async ({
   page,

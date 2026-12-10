@@ -1,0 +1,68 @@
+"use client";
+
+import { useEffect, useState, useSyncExternalStore } from "react";
+import {
+  createDashboardModel,
+  type Clock,
+  type DashboardView,
+} from "@/dashboard/dashboard-model";
+import { openMarketStream } from "@/dashboard/market-stream";
+import { trackedCoins } from "@/tracked-coins";
+
+const systemClock: Clock = { now: () => Date.now() };
+
+function logUnreadable(raw: string, reason: string) {
+  if (process.env.NODE_ENV === "development") {
+    console.warn(`Discarded an unreadable Binance message (${reason}):`, raw);
+  }
+}
+
+/**
+ * Runs the dashboard model in the browser: feeds it the live market stream
+ * and the passage of time, and re-renders whenever its view changes.
+ */
+export function useLiveDashboard(binanceWsUrl: string): DashboardView {
+  const [model] = useState(() =>
+    createDashboardModel({
+      coins: trackedCoins,
+      clock: systemClock,
+      logUnreadable,
+    }),
+  );
+
+  useEffect(
+    () =>
+      openMarketStream({
+        baseUrl: binanceWsUrl,
+        coins: trackedCoins,
+        onMessage: model.receive,
+      }),
+    [model, binanceWsUrl],
+  );
+
+  // Tick the model whenever it says its view is next due to change.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let scheduledFor: number | null = null;
+    const schedule = () => {
+      const at = model.nextTickAt();
+      if (at === scheduledFor) return;
+      clearTimeout(timer);
+      scheduledFor = at;
+      if (at === null) return;
+      timer = setTimeout(() => {
+        scheduledFor = null;
+        model.tick();
+        schedule();
+      }, at - systemClock.now());
+    };
+    schedule();
+    const unsubscribe = model.subscribe(schedule);
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [model]);
+
+  return useSyncExternalStore(model.subscribe, model.view, model.view);
+}
