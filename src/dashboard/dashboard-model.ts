@@ -83,9 +83,15 @@ export type CandleHistoryRequest = { coin: Ticker; interval: CandleInterval };
 
 /**
  * Whether the dashboard is receiving live market data. Whenever it is not
- * Live, card data is dimmed so stale numbers never pass as live.
+ * Live, card data is dimmed so stale numbers never pass as live. The page
+ * starts Connecting: it claims Live only once a socket has opened, and a
+ * socket that fails before then is not a drop to recover from.
  */
-export type ConnectionStatus = "live" | "reconnecting" | "disconnected";
+export type ConnectionStatus =
+  | "connecting"
+  | "live"
+  | "reconnecting"
+  | "disconnected";
 
 export type DashboardView = {
   /** The Featured Card, or `null` when there is no Featured Coin. */
@@ -284,16 +290,19 @@ export function createDashboardModel({
   let chart: CandleChartView = { state: "unavailable" };
   let candleHistoryRequest: CandleHistoryRequest | null = null;
   let waitedTooLong = false;
-  let status: ConnectionStatus = "live";
+  let status: ConnectionStatus = "connecting";
   let attempt = 1;
   let socket: DashboardView["socket"] = { attempt };
   /** Whether the current socket has opened. */
   let socketOpen = false;
-  /** When the feed dropped, while it is not Live. */
-  let droppedAt = 0;
-  /** Reconnect attempts made since the feed dropped. */
+  /**
+   * When the feed dropped, or the page started connecting, while it is not
+   * Live.
+   */
+  let droppedAt = clock.now();
+  /** Reconnect attempts made since the feed dropped or the page loaded. */
   let retries = 0;
-  /** Sockets that failed to open since the feed dropped. */
+  /** Sockets that failed to open since the feed dropped or the page loaded. */
   let failedAttempts = 0;
   /** When the next reconnect is due, while there is no socket. */
   let reconnectAt: number | null = null;
@@ -345,6 +354,14 @@ export function createDashboardModel({
       (status === "disconnected"
         ? MAX_BACKOFF_MS
         : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
+  }
+
+  /**
+   * Whether the page is still trying to get the feed going, before it gives
+   * up and is Disconnected.
+   */
+  function stillTrying(): boolean {
+    return status === "connecting" || status === "reconnecting";
   }
 
   function featuredCoin(): TrackedCoin | undefined {
@@ -598,10 +615,7 @@ export function createDashboardModel({
         lastHeardAt = now;
         viewChanged = true;
       }
-      if (
-        status === "reconnecting" &&
-        now >= droppedAt + DISCONNECTED_AFTER_MS
-      ) {
+      if (stillTrying() && now >= droppedAt + DISCONNECTED_AFTER_MS) {
         status = "disconnected";
         viewChanged = true;
       }
@@ -616,7 +630,7 @@ export function createDashboardModel({
         waitedTooLong ? null : missingAt,
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
-        status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
+        stillTrying() ? droppedAt + DISCONNECTED_AFTER_MS : null,
         resortAt(),
       ].filter((at) => at !== null);
       return due.length > 0 ? Math.min(...due) : null;

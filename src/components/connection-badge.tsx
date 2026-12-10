@@ -1,6 +1,11 @@
 import type { ConnectionStatus } from "@/dashboard/dashboard-model";
 
 const looks: Record<ConnectionStatus, { label: string; className: string }> = {
+  // Neutral, not alarming: every page load passes through it.
+  connecting: {
+    label: "Connecting",
+    className: "border-border bg-surface text-muted",
+  },
   live: { label: "Live", className: "border-up/30 bg-up/10 text-up" },
   reconnecting: {
     label: "Reconnecting",

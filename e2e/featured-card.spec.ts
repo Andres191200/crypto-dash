@@ -27,6 +27,11 @@ test("the first paint shows the Featured Card for the top positive coin, with it
   );
   await expect(featured.getByText("Featured", { exact: true })).toBeVisible();
   await expect(stat(featured, "Price")).toHaveText("142.37 USDT");
+  // The snapshot is not live data: the page claims Live only once its
+  // socket opens.
+  await expect(
+    page.getByRole("status", { name: "Connection Status" }),
+  ).toHaveText("Connecting");
 
   // The chart's 96 15m Candles are in the server's HTML, in a box of fixed
   // height, so the chart is drawn in place as soon as the page hydrates.
