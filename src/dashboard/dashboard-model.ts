@@ -1,4 +1,8 @@
-import { readBinanceMessage, type Ticker24h } from "@/dashboard/binance-message";
+import {
+  readBinanceMessage,
+  type Candle,
+  type Ticker24h,
+} from "@/dashboard/binance-message";
 import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 /** The source of time for the dashboard model; injected so tests control it. */
@@ -27,10 +31,19 @@ export type CardData =
 
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
 
+/**
+ * The Featured Card's Candle chart: the last 24 hours of Candles, oldest
+ * first, or `unavailable` when the Candle history could not be loaded.
+ */
+export type CandleChartView =
+  | { state: "present"; candles: readonly Candle[] }
+  | { state: "unavailable" };
+
 /** The Featured Card: the Featured Coin, with the same live stats as a Coin Card. */
 export type FeaturedCardView = CoinCardView & {
   /** When the Featured Coin was chosen: the evaluation time, epoch ms. */
   featuredSince: number;
+  chart: CandleChartView;
 };
 
 /**
@@ -58,6 +71,11 @@ export type DashboardView = {
    * open a fresh socket in place of any other.
    */
   socket: { attempt: number } | null;
+  /**
+   * The Binance streams the socket should carry, by their wire names: every
+   * Tracked Coin's `@ticker` and the Featured Coin's `@kline_<interval>`.
+   */
+  streams: readonly string[];
 };
 
 /**
@@ -72,6 +90,12 @@ export type Evaluation = {
   evaluatedAt: number;
   /** The 24-hour ticker of each Symbol; a Symbol that failed is absent. */
   tickers: Partial<Record<CoinSymbol, Ticker24h>>;
+  /**
+   * The Featured Coin's last 24 hours of 15m Candles, oldest first, the last
+   * one still open; `null` when there is no Featured Coin or its Candle
+   * history could not be loaded.
+   */
+  candles: readonly Candle[] | null;
 };
 
 /**
@@ -127,6 +151,15 @@ export type DashboardModel = {
   subscribe(listener: () => void): () => void;
 };
 
+/** The Candle chart always covers the last 24 hours. */
+const CHART_WINDOW_MS = 24 * 60 * 60_000;
+
+/**
+ * The Featured Card's Candle interval, in Binance's notation, and how many
+ * of its Candles make the last 24 hours.
+ */
+export const CANDLE_INTERVAL = { name: "15m", count: 96 } as const;
+
 /** How long a Coin Card waits for its first data before it is missing. */
 const MISSING_AFTER_MS = 15_000;
 /** Reconnect backoff: 1 s, 2 s, 4 s and so on, capped at 30 s. */
@@ -163,10 +196,18 @@ export function createDashboardModel({
 }): DashboardModel {
   const missingAt = clock.now() + MISSING_AFTER_MS;
   const trackedSymbols = new Set<string>(coins.map((coin) => coin.symbol));
+  const tickerStreams = coins.map(
+    (coin) => `${coin.symbol.toLowerCase()}@ticker`,
+  );
   /** The latest @ticker data from the live stream, by Symbol. */
   const tickers = new Map<string, Ticker24h>();
   /** The latest evaluation; its ticker snapshot stands in for live data. */
   let latest = evaluation;
+  /**
+   * The Featured Coin's Candles: the evaluation's history merged with the
+   * live stream; `null` while the chart is unavailable.
+   */
+  let candles = evaluation?.candles ?? null;
   let waitedTooLong = false;
   let status: ConnectionStatus = "live";
   let attempt = 1;
@@ -223,22 +264,38 @@ export function createDashboardModel({
         : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
   }
 
+  function featuredCoin(): TrackedCoin | undefined {
+    return coins.find((coin) => coin.ticker === latest?.featured);
+  }
+
   function render(): DashboardView {
-    const featuredCoin = coins.find((coin) => coin.ticker === latest?.featured);
+    const featured = featuredCoin();
     const cards = coins
-      .filter((coin) => coin !== featuredCoin && matches(coin, query))
+      .filter((coin) => coin !== featured && matches(coin, query))
       .map(cardView);
     return {
       featured:
-        latest && featuredCoin
-          ? { ...cardView(featuredCoin), featuredSince: latest.evaluatedAt }
+        latest && featured
+          ? {
+              ...cardView(featured),
+              featuredSince: latest.evaluatedAt,
+              chart: candles
+                ? { state: "present", candles }
+                : { state: "unavailable" },
+            }
           : null,
       grid: {
         cards,
-        emptyMessage: emptyGridMessage(cards, featuredCoin),
+        emptyMessage: emptyGridMessage(cards, featured),
       },
       connection: { status, dimmed: status !== "live" },
       socket,
+      streams: [
+        ...tickerStreams,
+        ...(featured
+          ? [`${featured.symbol.toLowerCase()}@kline_${CANDLE_INTERVAL.name}`]
+          : []),
+      ],
     };
   }
 
@@ -282,12 +339,40 @@ export function createDashboardModel({
           }
           tickers.set(message.symbol, message.ticker);
           changed();
+          return;
+        case "candle": {
+          // Only the Featured Coin's chart takes live Candles, and only one
+          // it has a history for. A message from a subscription being
+          // switched away from may still arrive.
+          if (
+            !candles ||
+            message.symbol !== featuredCoin()?.symbol ||
+            message.interval !== CANDLE_INTERVAL.name
+          ) {
+            return;
+          }
+          const { candle } = message;
+          const lastOpen = candles.at(-1)?.openTime ?? -Infinity;
+          if (candle.openTime === lastOpen) {
+            candles = [...candles.slice(0, -1), candle];
+          } else if (candle.openTime > lastOpen) {
+            const windowStart = candle.openTime - CHART_WINDOW_MS;
+            candles = [
+              ...candles.filter((c) => c.openTime > windowStart),
+              candle,
+            ];
+          } else {
+            return;
+          }
+          changed();
+        }
       }
     },
     evaluate(evaluation) {
       if (!evaluation) return;
       if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
       latest = evaluation;
+      candles = evaluation.candles;
       changed();
     },
     socketOpened() {
@@ -412,11 +497,16 @@ function formatChange(
  * eight. The decimals are fixed for a magnitude, so a live price doesn't
  * change width as its trailing digits tick.
  */
-function formatPrice(price: number): string {
-  const magnitude = price > 0 ? Math.floor(Math.log10(price)) : 0;
-  const decimals = Math.min(8, Math.max(2, 3 - magnitude));
+export function formatPrice(price: number): string {
+  const decimals = priceDecimals(price);
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(price);
+}
+
+/** How many decimals a price of this magnitude is shown with. */
+export function priceDecimals(price: number): number {
+  const magnitude = price > 0 ? Math.floor(Math.log10(price)) : 0;
+  return Math.min(8, Math.max(2, 3 - magnitude));
 }

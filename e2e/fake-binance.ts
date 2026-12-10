@@ -34,19 +34,43 @@ export type TickerFields = {
 
 type Subscriber = { socket: WebSocket; streams: Set<string> };
 
+/** The fields of a Candle (kline) a test sets: open time and prices. */
+export type CandleFields = {
+  /** Open time, epoch ms. */
+  t: number;
+  o: string;
+  h: string;
+  l: string;
+  c: string;
+};
+
+/** Candle intervals in Binance's notation, in ms. */
+const INTERVAL_MS: Record<string, number> = {
+  "5m": 5 * 60_000,
+  "15m": 15 * 60_000,
+  "30m": 30 * 60_000,
+  "1h": 60 * 60_000,
+};
+
 /**
  * A test-controlled stand-in for Binance: the REST 24-hour ticker
- * (`/api/v3/ticker/24hr?symbol=...`) and the combined-stream WebSocket
- * (`/stream?streams=a/b/...`). It speaks Binance's wire shapes, answers
- * SUBSCRIBE / UNSUBSCRIBE, and pushes only the messages a test sends.
+ * (`/api/v3/ticker/24hr?symbol=...`) and Candles (`/api/v3/klines`), and
+ * the combined-stream WebSocket (`/stream?streams=a/b/...`). It speaks
+ * Binance's wire shapes, answers SUBSCRIBE / UNSUBSCRIBE, and pushes only
+ * the messages a test sends.
  */
 export class FakeBinance {
   private readonly subscribers = new Set<Subscriber>();
   private readonly waiters = new Set<() => void>();
   private tickers: Readonly<Record<string, TickerFields>> = {};
   private restUnreachable = false;
+  private candleHistoryFails = false;
   /** The Symbol of every 24-hour ticker request received, in order. */
   readonly tickerRequests: string[] = [];
+  /** The Symbol of every Candle history request received, in order. */
+  readonly candleRequests: string[] = [];
+  /** How many sockets have connected, refused ones aside. */
+  connections = 0;
 
   private constructor(
     private readonly server: Server,
@@ -61,6 +85,7 @@ export class FakeBinance {
         url.searchParams.get("streams")?.split("/").filter(Boolean) ?? [],
       );
       const subscriber = { socket, streams };
+      this.connections++;
       this.subscribers.add(subscriber);
       socket.on("close", () => this.subscribers.delete(subscriber));
       socket.on("message", (raw) => this.handleRequest(subscriber, String(raw)));
@@ -121,10 +146,19 @@ export class FakeBinance {
     this.restUnreachable = unreachable;
   }
 
+  /** Makes every Candle history request fail with a 500. */
+  setCandleHistoryFails(fails: boolean): void {
+    this.candleHistoryFails = fails;
+  }
+
+  /** Whether a connected client is subscribed to `stream` now. */
+  isSubscribed(stream: string): boolean {
+    return [...this.subscribers].some((s) => s.streams.has(stream));
+  }
+
   /** Resolves once a connected client is subscribed to `stream`. */
   async waitForStream(stream: string, timeoutMs = 10_000): Promise<void> {
-    const subscribed = () =>
-      [...this.subscribers].some((s) => s.streams.has(stream));
+    const subscribed = () => this.isSubscribed(stream);
     if (subscribed()) return;
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
@@ -166,6 +200,35 @@ export class FakeBinance {
     });
   }
 
+  /** Pushes a `<symbol>@kline_<interval>` message, in Binance's wire shape. */
+  sendCandle(symbol: string, interval: string, fields: CandleFields): void {
+    const intervalMs = INTERVAL_MS[interval];
+    this.send(`${symbol.toLowerCase()}@kline_${interval}`, {
+      e: "kline",
+      E: Date.now(),
+      s: symbol,
+      k: {
+        t: fields.t,
+        T: fields.t + intervalMs - 1,
+        s: symbol,
+        i: interval,
+        f: 1,
+        L: 2,
+        o: fields.o,
+        c: fields.c,
+        h: fields.h,
+        l: fields.l,
+        v: "100.00000000",
+        n: 1,
+        x: false,
+        q: "10000.00000000",
+        V: "50.00000000",
+        Q: "5000.00000000",
+        B: "0",
+      },
+    });
+  }
+
   /** Pushes `data` on `stream` to every client subscribed to it. */
   send(stream: string, data: unknown): void {
     const message = JSON.stringify({ stream, data });
@@ -182,12 +245,19 @@ export class FakeBinance {
 
   private handleRest(request: IncomingMessage, response: ServerResponse) {
     const url = new URL(request.url ?? "/", "http://fake-binance");
-    if (url.pathname !== "/api/v3/ticker/24hr") {
+    if (
+      url.pathname !== "/api/v3/ticker/24hr" &&
+      url.pathname !== "/api/v3/klines"
+    ) {
       response.writeHead(404).end();
       return;
     }
     if (this.restUnreachable) {
       request.socket.destroy();
+      return;
+    }
+    if (url.pathname === "/api/v3/klines") {
+      this.handleCandles(url, response);
       return;
     }
     const symbol = url.searchParams.get("symbol") ?? "";
@@ -225,6 +295,56 @@ export class FakeBinance {
         count: 1,
       }),
     );
+  }
+
+  /**
+   * Answers `GET /api/v3/klines?symbol=...&interval=...&limit=...` like
+   * Binance: the most recent `limit` Candles, oldest first, the last one
+   * still open. They wave gently around the Symbol's 24-hour ticker price.
+   */
+  private handleCandles(url: URL, response: ServerResponse) {
+    const symbol = url.searchParams.get("symbol") ?? "";
+    this.candleRequests.push(symbol);
+    if (this.candleHistoryFails) {
+      response
+        .writeHead(500, { "content-type": "application/json" })
+        .end(JSON.stringify({ code: -1001, msg: "Internal error." }));
+      return;
+    }
+    const intervalMs = INTERVAL_MS[url.searchParams.get("interval") ?? ""];
+    const fields = this.tickers[symbol];
+    if (!fields || !intervalMs) {
+      response
+        .writeHead(400, { "content-type": "application/json" })
+        .end(JSON.stringify({ code: -1121, msg: "Invalid symbol." }));
+      return;
+    }
+    const limit = Number(url.searchParams.get("limit") ?? 500);
+    const price = Number(fields.c);
+    const at = (i: number) => price * (1 + 0.01 * Math.sin(i / 6));
+    const currentOpen = Math.floor(Date.now() / intervalMs) * intervalMs;
+    const klines = Array.from({ length: limit }, (_, i) => {
+      const openTime = currentOpen - (limit - 1 - i) * intervalMs;
+      const open = at(i);
+      const close = at(i + 1);
+      return [
+        openTime,
+        open.toFixed(8),
+        (Math.max(open, close) * 1.002).toFixed(8),
+        (Math.min(open, close) * 0.998).toFixed(8),
+        close.toFixed(8),
+        "100.00000000",
+        openTime + intervalMs - 1,
+        "10000.00000000",
+        1,
+        "50.00000000",
+        "5000.00000000",
+        "0",
+      ];
+    });
+    response
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify(klines));
   }
 
   private handleRequest(subscriber: Subscriber, raw: string) {

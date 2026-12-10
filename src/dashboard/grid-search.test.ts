@@ -22,6 +22,7 @@ const solFeatured: Evaluation = {
       quoteVolume: 1180543210.55,
     },
   },
+  candles: null,
 };
 
 function newDashboard(evaluation: Evaluation | null = null) {

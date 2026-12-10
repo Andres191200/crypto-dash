@@ -1,7 +1,16 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { binanceRestUrl } from "@/config";
-import { readTicker24hResponse, type Ticker24h } from "@/dashboard/binance-message";
-import { selectFeaturedCoin, type Evaluation } from "@/dashboard/dashboard-model";
+import {
+  readCandlesResponse,
+  readTicker24hResponse,
+  type Candle,
+  type Ticker24h,
+} from "@/dashboard/binance-message";
+import {
+  CANDLE_INTERVAL,
+  selectFeaturedCoin,
+  type Evaluation,
+} from "@/dashboard/dashboard-model";
 import { logEvent } from "@/server/log";
 import { trackedCoins, type CoinSymbol } from "@/tracked-coins";
 
@@ -14,7 +23,8 @@ const REQUEST_TIMEOUT_MS = 5_000;
 /**
  * The evaluation loader: the server's evaluation of the market, shared by
  * every visitor for 30 minutes. It never throws: with Binance unreachable
- * it returns `null`, "no evaluation".
+ * it returns `null`, "no evaluation"; when only the Featured Coin's Candle
+ * history fails, the evaluation comes back with its chart unavailable.
  *
  * Call it only at request time; while prerendering at build it would call
  * Binance and bake the result into the page.
@@ -48,8 +58,9 @@ async function cachedEvaluation(restUrl: string): Promise<Evaluation> {
 /**
  * Evaluates the market: fetches each Symbol's 24-hour ticker, one request
  * per Symbol, since Binance rejects a multi-Symbol request outright when any
- * one Symbol is invalid, and selects the Featured Coin from those that
- * succeeded. A Symbol that fails is left out and logged.
+ * one Symbol is invalid, selects the Featured Coin from those that
+ * succeeded, and fetches its Candle history. A Symbol that fails is left
+ * out and logged. It is complete only when nothing failed.
  */
 async function evaluateMarket(
   restUrl: string,
@@ -73,14 +84,58 @@ async function evaluateMarket(
     return { evaluation: null, complete: false };
   }
   const featured = selectFeaturedCoin(trackedCoins, tickers);
+  // The chart shows the move that made the coin featured.
+  const candles = featured
+    ? await fetchCandleHistory(restUrl, featured.symbol)
+    : null;
   return {
     evaluation: {
       featured: featured?.ticker ?? null,
       evaluatedAt: Date.now(),
       tickers,
+      candles,
     },
-    complete: succeeded === trackedCoins.length,
+    complete:
+      succeeded === trackedCoins.length && (!featured || candles !== null),
   };
+}
+
+/**
+ * A Symbol's last 24 hours of Candles from Binance REST, oldest first, the
+ * last one still open; `null` on failure.
+ */
+async function fetchCandleHistory(
+  restUrl: string,
+  symbol: CoinSymbol,
+): Promise<Candle[] | null> {
+  const { name, count } = CANDLE_INTERVAL;
+  const url = `${restUrl.replace(/\/$/, "")}/api/v3/klines?symbol=${symbol}&interval=${name}&limit=${count}`;
+  try {
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (!response.ok) {
+      logEvent("error", "candle_history_failed", {
+        symbol,
+        interval: name,
+        status: response.status,
+        body: (await response.text()).slice(0, 200),
+      });
+      return null;
+    }
+    const candles = readCandlesResponse(await response.json());
+    if (!candles) {
+      logEvent("error", "candle_history_unreadable", { symbol, interval: name });
+    }
+    return candles;
+  } catch (error) {
+    logEvent("error", "candle_history_failed", {
+      symbol,
+      interval: name,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
 }
 
 /** One Symbol's 24-hour ticker from Binance REST, or `null` on failure. */
