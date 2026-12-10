@@ -7,6 +7,7 @@ import { GridToolbar } from "@/components/grid-toolbar";
 import { ReconnectingToast } from "@/components/reconnecting-toast";
 import { SectionBoundary } from "@/components/section-boundary";
 import type { Evaluation } from "@/dashboard/dashboard-model";
+import { useCandleInterval } from "@/dashboard/use-candle-interval";
 import { useEvaluationRefresh } from "@/dashboard/use-evaluation-refresh";
 import { useGridQuery } from "@/dashboard/use-grid-query";
 import { useLiveDashboard } from "@/dashboard/use-live-dashboard";
@@ -21,7 +22,13 @@ export function LiveDashboard({
   evaluation: Evaluation | null;
 }) {
   const [query, setQuery] = useGridQuery();
-  const view = useLiveDashboard(binanceWsUrl, evaluation, query);
+  const [candleInterval, setCandleInterval] = useCandleInterval();
+  const view = useLiveDashboard(
+    binanceWsUrl,
+    evaluation,
+    query,
+    candleInterval,
+  );
   useEvaluationRefresh();
   return (
     <>
@@ -34,7 +41,11 @@ export function LiveDashboard({
               key={view.featured.coin.ticker}
               section="Featured Card"
             >
-              <FeaturedCard card={view.featured} />
+              <FeaturedCard
+                card={view.featured}
+                candleInterval={view.candleInterval}
+                onCandleIntervalChange={setCandleInterval}
+              />
             </SectionBoundary>
           )}
           {/* The toolbar sits with the grid it applies to. */}

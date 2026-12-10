@@ -1,15 +1,13 @@
-import type { Page } from "@playwright/test";
-import type { FakeBinance } from "./fake-binance";
 import {
   candleChart,
-  coinCard,
   expect,
   featuredCard,
   resetEvaluation,
+  runKeepingTheFeedAlive,
   stat,
   test,
 } from "./fixtures";
-import { dogeLeads, solLeads, ticker } from "./markets";
+import { dogeLeads, solLeads } from "./markets";
 
 const FIFTEEN_MINUTES = 15 * 60_000;
 
@@ -102,22 +100,3 @@ test("a new Featured Coin switches the @kline subscription on the same socket", 
   expect(fakeBinance.connections).toBe(1);
   await expect(candleChart(page)).toHaveAttribute("data-candle-count", "96");
 });
-
-/**
- * Runs the page's clock for `ms`, with a market message every few seconds
- * so the feed never looks stalled and the socket stays up.
- */
-async function runKeepingTheFeedAlive(
-  page: Page,
-  fake: FakeBinance,
-  ms: number,
-) {
-  const step = 5_000;
-  const bitcoinPrice = stat(coinCard(page, "Bitcoin BTC"), "Price");
-  for (let n = 0; n * step < ms; n++) {
-    const cents = n % 2 === 0 ? "19" : "18";
-    fake.sendTicker("BTCUSDT", ticker(`47432.${cents}000000`, "1.204"));
-    await expect(bitcoinPrice).toHaveText(`47,432.${cents} USDT`);
-    await page.clock.runFor(step);
-  }
-}

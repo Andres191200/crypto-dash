@@ -40,11 +40,13 @@ body {
   color: var(--color-foreground);
 }
 
-/* The Featured Card swap, a view transition (src/components/featured-swap.ts).
-   A rare, system-initiated change: it bridges the swap so the previous
-   Featured Coin is seen returning to its place. Cards that stay glide to
-   their new slots, the Featured Card crossfades between coins, and a card
-   entering or leaving fades with a slight scale. */
+/* The Featured Card swap (src/components/featured-swap.ts) and the grid
+   re-sort glide (src/components/grid-glide.ts), both view transitions.
+   Each is occasional (an evaluation change, a visitor's sort, a live
+   re-sort at most once a minute) and keeps the reader's place: cards that
+   stay glide to their new slots, on screen, so ease-in-out. In a swap, the
+   Featured Card crossfades between coins, and a card entering or leaving
+   fades with a slight scale. */
 ::view-transition-group(*) {
   animation-duration: 300ms;
   animation-timing-function: var(--ease-in-out);

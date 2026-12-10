@@ -32,11 +32,40 @@ export type CardData =
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
 
 /**
+ * The Featured Card's Candle intervals, in Binance's notation; all are
+ * native to Binance, which has no 10m.
+ */
+export const CANDLE_INTERVALS = ["5m", "15m", "30m", "1h"] as const;
+export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
+
+/** The Candle interval the dashboard opens with, and the evaluation's. */
+export const DEFAULT_CANDLE_INTERVAL: CandleInterval = "15m";
+
+/**
+ * How many Candles of each interval make the last 24 hours, which the
+ * chart always covers.
+ */
+export const CANDLES_IN_24_HOURS: Record<CandleInterval, number> = {
+  "5m": 288,
+  "15m": 96,
+  "30m": 48,
+  "1h": 24,
+};
+
+/** Whether `value` is one of the Candle intervals, e.g. read from a URL. */
+export function isCandleInterval(value: unknown): value is CandleInterval {
+  return (CANDLE_INTERVALS as readonly unknown[]).includes(value);
+}
+
+/**
  * The Featured Card's Candle chart: the last 24 hours of Candles, oldest
- * first, or `unavailable` when the Candle history could not be loaded.
+ * first; `loading` while its Candle history is being fetched for a newly
+ * selected interval; `unavailable` when the Candle history could not be
+ * loaded.
  */
 export type CandleChartView =
   | { state: "present"; candles: readonly Candle[] }
+  | { state: "loading" }
   | { state: "unavailable" };
 
 /** The Featured Card: the Featured Coin, with the same live stats as a Coin Card. */
@@ -47,6 +76,12 @@ export type FeaturedCardView = CoinCardView & {
 };
 
 /**
+ * A Candle history the chart needs from our server, which serves (and
+ * caches) it per coin and interval; the browser never asks Binance.
+ */
+export type CandleHistoryRequest = { coin: Ticker; interval: CandleInterval };
+
+/**
  * Whether the dashboard is receiving live market data. Whenever it is not
  * Live, card data is dimmed so stale numbers never pass as live.
  */
@@ -55,6 +90,11 @@ export type ConnectionStatus = "live" | "reconnecting" | "disconnected";
 export type DashboardView = {
   /** The Featured Card, or `null` when there is no Featured Coin. */
   featured: FeaturedCardView | null;
+  /**
+   * The Candle interval the visitor selected for the Featured Card's chart;
+   * it is kept when the Featured Coin changes.
+   */
+  candleInterval: CandleInterval;
   grid: {
     /**
      * The Coin Cards of every Tracked Coin except the Featured Coin that
@@ -76,6 +116,11 @@ export type DashboardView = {
    * Tracked Coin's `@ticker` and the Featured Coin's `@kline_<interval>`.
    */
   streams: readonly string[];
+  /**
+   * The Candle history to fetch from our server and hand back with
+   * `candleHistoryLoaded`; `null` when the chart needs none.
+   */
+  candleHistoryRequest: CandleHistoryRequest | null;
 };
 
 /**
@@ -98,6 +143,12 @@ export type Evaluation = {
   candles: readonly Candle[] | null;
 };
 
+/** What the grid can be sorted by, besides Default Order. */
+export type SortCriterion = "change" | "name" | "volume";
+
+/** A sort direction; ascending Name is A–Z. */
+export type SortDirection = "asc" | "desc";
+
 /**
  * The visitor's query on the grid, as it lives in the URL. It never affects
  * the Featured Card.
@@ -105,10 +156,17 @@ export type Evaluation = {
 export type GridQuery = {
   /** Text to find, case-insensitive, anywhere in a coin's ticker or name. */
   search: string;
-};
+} & (
+  | { sort: "default"; direction: null }
+  | { sort: SortCriterion; direction: SortDirection }
+);
 
 /** No query: every Coin Card, in Default Order. */
-export const defaultGridQuery: GridQuery = { search: "" };
+export const defaultGridQuery: GridQuery = {
+  search: "",
+  sort: "default",
+  direction: null,
+};
 
 /** Whether two queries ask for the same grid. */
 export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
@@ -138,6 +196,19 @@ export type DashboardModel = {
   socketClosed(): void;
   /** Apply the visitor's query to the grid, immediately. */
   setQuery(query: GridQuery): void;
+  /**
+   * Switch the Featured Card's Candle interval: the chart's Candle history
+   * is replaced by the new interval's, and so is its live stream.
+   */
+  setCandleInterval(interval: CandleInterval): void;
+  /**
+   * The Candle history asked for in `candleHistoryRequest` has arrived, or
+   * failed (`null`). One no longer asked for is ignored.
+   */
+  candleHistoryLoaded(
+    request: CandleHistoryRequest,
+    candles: readonly Candle[] | null,
+  ): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
   /**
@@ -153,12 +224,6 @@ export type DashboardModel = {
 
 /** The Candle chart always covers the last 24 hours. */
 const CHART_WINDOW_MS = 24 * 60 * 60_000;
-
-/**
- * The Featured Card's Candle interval, in Binance's notation, and how many
- * of its Candles make the last 24 hours.
- */
-export const CANDLE_INTERVAL = { name: "15m", count: 96 } as const;
 
 /** How long a Coin Card waits for its first data before it is missing. */
 const MISSING_AFTER_MS = 15_000;
@@ -176,6 +241,11 @@ const DISCONNECTED_AFTER_ATTEMPTS = 5;
  * even if it is still open.
  */
 const STALLED_AFTER_MS = 10_000;
+/**
+ * Sorted by a live value, the grid re-sorts on its own at most this often
+ * and holds its order in between, so cards don't jump while being read.
+ */
+const RESORT_EVERY_MS = 60_000;
 
 export function createDashboardModel({
   coins,
@@ -183,6 +253,7 @@ export function createDashboardModel({
   evaluation = null,
   logUnreadable = () => {},
   query: initialQuery = defaultGridQuery,
+  candleInterval: initialInterval = DEFAULT_CANDLE_INTERVAL,
 }: {
   /** The Tracked Coins, in Default Order. */
   coins: readonly TrackedCoin[];
@@ -191,6 +262,8 @@ export function createDashboardModel({
   evaluation?: Evaluation | null;
   /** The visitor's query, e.g. from a shared URL. */
   query?: GridQuery;
+  /** The visitor's Candle interval, e.g. from a shared URL. */
+  candleInterval?: CandleInterval;
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
@@ -203,11 +276,13 @@ export function createDashboardModel({
   const tickers = new Map<string, Ticker24h>();
   /** The latest evaluation; its ticker snapshot stands in for live data. */
   let latest = evaluation;
+  let candleInterval = initialInterval;
   /**
-   * The Featured Coin's Candles: the evaluation's history merged with the
-   * live stream; `null` while the chart is unavailable.
+   * The Featured Coin's Candles at the selected interval: a Candle history
+   * merged with the live stream.
    */
-  let candles = evaluation?.candles ?? null;
+  let chart: CandleChartView = { state: "unavailable" };
+  let candleHistoryRequest: CandleHistoryRequest | null = null;
   let waitedTooLong = false;
   let status: ConnectionStatus = "live";
   let attempt = 1;
@@ -228,6 +303,14 @@ export function createDashboardModel({
    */
   let lastHeardAt = clock.now();
   let query = initialQuery;
+  /**
+   * Every Tracked Coin in the grid's current order, held between sorts;
+   * the Featured Coin keeps its place, for when it returns to the grid.
+   */
+  let order = sorted(coins);
+  /** When `order` was last sorted. */
+  let sortedAt = clock.now();
+  takeCandleHistory();
   let current = render();
   const listeners = new Set<() => void>();
 
@@ -268,9 +351,33 @@ export function createDashboardModel({
     return coins.find((coin) => coin.ticker === latest?.featured);
   }
 
+  /**
+   * Gives the chart the Featured Coin's Candle history at the selected
+   * interval: the evaluation's at the default interval, otherwise asked of
+   * our server.
+   */
+  function takeCandleHistory() {
+    const featured = featuredCoin();
+    if (!latest || !featured) {
+      chart = { state: "unavailable" };
+      candleHistoryRequest = null;
+    } else if (candleInterval === DEFAULT_CANDLE_INTERVAL) {
+      chart = latest.candles
+        ? { state: "present", candles: latest.candles }
+        : { state: "unavailable" };
+      candleHistoryRequest = null;
+    } else {
+      chart = { state: "loading" };
+      candleHistoryRequest = {
+        coin: featured.ticker,
+        interval: candleInterval,
+      };
+    }
+  }
+
   function render(): DashboardView {
     const featured = featuredCoin();
-    const cards = coins
+    const cards = order
       .filter((coin) => coin !== featured && matches(coin, query))
       .map(cardView);
     return {
@@ -279,11 +386,10 @@ export function createDashboardModel({
           ? {
               ...cardView(featured),
               featuredSince: latest.evaluatedAt,
-              chart: candles
-                ? { state: "present", candles }
-                : { state: "unavailable" },
+              chart,
             }
           : null,
+      candleInterval,
       grid: {
         cards,
         emptyMessage: emptyGridMessage(cards, featured),
@@ -293,10 +399,55 @@ export function createDashboardModel({
       streams: [
         ...tickerStreams,
         ...(featured
-          ? [`${featured.symbol.toLowerCase()}@kline_${CANDLE_INTERVAL.name}`]
+          ? [`${featured.symbol.toLowerCase()}@kline_${candleInterval}`]
           : []),
       ],
+      candleHistoryRequest,
     };
+  }
+
+  /** Sorts the grid afresh; returns whether its order changed. */
+  function resort(): boolean {
+    const next = sorted(coins);
+    sortedAt = clock.now();
+    if (next.every((coin, i) => coin === order[i])) return false;
+    order = next;
+    return true;
+  }
+
+  /** When the grid next re-sorts on its own; `null` if it never does. */
+  function resortAt(): number | null {
+    return query.sort === "change" || query.sort === "volume"
+      ? sortedAt + RESORT_EVERY_MS
+      : null;
+  }
+
+  /**
+   * The coins in the order of the visitor's sort. Ties keep Default Order,
+   * and coins with no data to sort by yet go last.
+   */
+  function sorted(unsorted: readonly TrackedCoin[]): TrackedCoin[] {
+    if (query.sort === "default") return [...unsorted];
+    const { sort, direction } = query;
+    const sign = direction === "asc" ? 1 : -1;
+    const value = (coin: TrackedCoin): number | undefined => {
+      const ticker = tickerOf(coin);
+      return sort === "change" ? ticker?.changePercent : ticker?.quoteVolume;
+    };
+    // `sort` is stable, so ties keep the order they came in.
+    return [...unsorted].sort((a, b) => {
+      if (sort === "name") return sign * a.name.localeCompare(b.name, "en");
+      const [x, y] = [value(a), value(b)];
+      if (x === undefined || y === undefined) {
+        return Number(x === undefined) - Number(y === undefined);
+      }
+      return sign * (x - y);
+    });
+  }
+
+  /** A coin's latest 24-hour ticker: live, else the evaluation's. */
+  function tickerOf(coin: TrackedCoin): Ticker24h | undefined {
+    return tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
   }
 
   /**
@@ -315,7 +466,7 @@ export function createDashboardModel({
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
-    const ticker = tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+    const ticker = tickerOf(coin);
     const data: CardData = ticker
       ? { state: "present", stats: formatStats(ticker) }
       : { state: waitedTooLong ? "missing" : "loading" };
@@ -345,22 +496,29 @@ export function createDashboardModel({
           // it has a history for. A message from a subscription being
           // switched away from may still arrive.
           if (
-            !candles ||
+            chart.state !== "present" ||
             message.symbol !== featuredCoin()?.symbol ||
-            message.interval !== CANDLE_INTERVAL.name
+            message.interval !== candleInterval
           ) {
             return;
           }
+          const { candles } = chart;
           const { candle } = message;
           const lastOpen = candles.at(-1)?.openTime ?? -Infinity;
           if (candle.openTime === lastOpen) {
-            candles = [...candles.slice(0, -1), candle];
+            chart = {
+              state: "present",
+              candles: [...candles.slice(0, -1), candle],
+            };
           } else if (candle.openTime > lastOpen) {
             const windowStart = candle.openTime - CHART_WINDOW_MS;
-            candles = [
-              ...candles.filter((c) => c.openTime > windowStart),
-              candle,
-            ];
+            chart = {
+              state: "present",
+              candles: [
+                ...candles.filter((c) => c.openTime > windowStart),
+                candle,
+              ],
+            };
           } else {
             return;
           }
@@ -371,8 +529,18 @@ export function createDashboardModel({
     evaluate(evaluation) {
       if (!evaluation) return;
       if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
+      const previous = featuredCoin();
       latest = evaluation;
-      candles = evaluation.candles;
+      // The evaluation's history is at the default interval only. At
+      // another, the chart the Featured Coin already has stays; a new
+      // coin, or one whose chart was unavailable, asks again.
+      if (
+        candleInterval === DEFAULT_CANDLE_INTERVAL ||
+        featuredCoin() !== previous ||
+        chart.state === "unavailable"
+      ) {
+        takeCandleHistory();
+      }
       changed();
     },
     socketOpened() {
@@ -390,6 +558,26 @@ export function createDashboardModel({
     setQuery(next) {
       if (sameGridQuery(query, next)) return;
       query = next;
+      resort();
+      changed();
+    },
+    setCandleInterval(next) {
+      if (next === candleInterval) return;
+      candleInterval = next;
+      takeCandleHistory();
+      changed();
+    },
+    candleHistoryLoaded(request, candles) {
+      if (
+        request.coin !== candleHistoryRequest?.coin ||
+        request.interval !== candleHistoryRequest.interval
+      ) {
+        return;
+      }
+      candleHistoryRequest = null;
+      chart = candles
+        ? { state: "present", candles }
+        : { state: "unavailable" };
       changed();
     },
     tick() {
@@ -417,6 +605,10 @@ export function createDashboardModel({
         status = "disconnected";
         viewChanged = true;
       }
+      const resortDue = resortAt();
+      if (resortDue !== null && now >= resortDue && resort()) {
+        viewChanged = true;
+      }
       if (viewChanged) changed();
     },
     nextTickAt() {
@@ -425,6 +617,7 @@ export function createDashboardModel({
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
+        resortAt(),
       ].filter((at) => at !== null);
       return due.length > 0 ? Math.min(...due) : null;
     },

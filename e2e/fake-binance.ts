@@ -69,6 +69,8 @@ export class FakeBinance {
   readonly tickerRequests: string[] = [];
   /** The Symbol of every Candle history request received, in order. */
   readonly candleRequests: string[] = [];
+  /** The Symbol and interval of every Candle history request, in order. */
+  readonly candleHistoryRequests: { symbol: string; interval: string }[] = [];
   /** How many sockets have connected, refused ones aside. */
   connections = 0;
 
@@ -305,6 +307,10 @@ export class FakeBinance {
   private handleCandles(url: URL, response: ServerResponse) {
     const symbol = url.searchParams.get("symbol") ?? "";
     this.candleRequests.push(symbol);
+    this.candleHistoryRequests.push({
+      symbol,
+      interval: url.searchParams.get("interval") ?? "",
+    });
     if (this.candleHistoryFails) {
       response
         .writeHead(500, { "content-type": "application/json" })
