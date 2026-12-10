@@ -1,8 +1,22 @@
 import { CoinCard } from "@/components/coin-card";
-import type { CoinCardView } from "@/dashboard/dashboard-model";
+import type { DashboardView } from "@/dashboard/dashboard-model";
 
-/** The grid of Coin Cards, in the order given. */
-export function CoinGrid({ cards }: { cards: readonly CoinCardView[] }) {
+/**
+ * The grid of Coin Cards, in the order given, or the message explaining
+ * why it is empty.
+ */
+export function CoinGrid({
+  grid: { cards, emptyMessage },
+}: {
+  grid: DashboardView["grid"];
+}) {
+  if (emptyMessage !== null) {
+    return (
+      <p className="rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted">
+        {emptyMessage}
+      </p>
+    );
+  }
   return (
     <ul
       aria-label="Coin Cards"
