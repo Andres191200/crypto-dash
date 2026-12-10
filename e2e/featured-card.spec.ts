@@ -1,5 +1,5 @@
-import type { TickerFields } from "./fake-binance";
 import {
+  candleChart,
   coinCard,
   expect,
   featuredCard,
@@ -7,59 +7,9 @@ import {
   stat,
   test,
 } from "./fixtures";
+import { ALL_SYMBOLS, dogeLeads, redDay, solLeads } from "./markets";
 
-/** A 24-hour ticker for a coin trading around `price` with a 24h Change. */
-function ticker(price: string, changePercent: string): TickerFields {
-  return {
-    c: price,
-    P: changePercent,
-    h: price,
-    l: price,
-    v: "1000000.00000000",
-    q: "250000000.00000000",
-  };
-}
-
-const ALL_SYMBOLS = [
-  "BTCUSDT",
-  "ETHUSDT",
-  "BNBUSDT",
-  "SOLUSDT",
-  "XRPUSDT",
-  "DOGEUSDT",
-  "ADAUSDT",
-  "TRXUSDT",
-  "AVAXUSDT",
-  "LINKUSDT",
-  "DOTUSDT",
-  "LTCUSDT",
-  "SUIUSDT",
-  "NEARUSDT",
-  "ATOMUSDT",
-  "UNIUSDT",
-];
-
-/** Every Tracked Coin down on the day. */
-const redDay: Record<string, TickerFields> = Object.fromEntries(
-  ALL_SYMBOLS.map((symbol) => [symbol, ticker("10.00000000", "-1.500")]),
-);
-
-/** A market where SOL is the top gainer and a few others are up too. */
-const solLeads: Record<string, TickerFields> = {
-  ...redDay,
-  BTCUSDT: ticker("47432.18000000", "1.204"),
-  SOLUSDT: {
-    c: "142.37000000",
-    P: "7.810",
-    h: "144.10000000",
-    l: "131.02000000",
-    v: "8432110.12000000",
-    q: "1180543210.55000000",
-  },
-  DOGEUSDT: ticker("0.17345000", "5.020"),
-};
-
-test("the first paint shows the Featured Card for the top positive coin", async ({
+test("the first paint shows the Featured Card for the top positive coin, with its Candle chart", async ({
   page,
   fakeBinance,
 }) => {
@@ -77,6 +27,14 @@ test("the first paint shows the Featured Card for the top positive coin", async 
   );
   await expect(featured.getByText("Featured", { exact: true })).toBeVisible();
   await expect(stat(featured, "Price")).toHaveText("142.37 USDT");
+
+  // The chart's 96 15m Candles are in the server's HTML, in a box of fixed
+  // height, so the chart is drawn in place as soon as the page hydrates.
+  const chart = candleChart(page);
+  await expect(chart).toBeVisible();
+  await expect(chart).toHaveAttribute("data-candle-count", "96");
+  expect((await chart.boundingBox())?.height).toBeGreaterThan(200);
+  expect(fakeBinance.candleRequests).toEqual(["SOLUSDT"]);
 
   // The grid is seeded from the same snapshot, without the Featured Coin.
   const coinCards = page
@@ -158,13 +116,6 @@ test("a red day renders no Featured Card and all 16 Coin Cards", async ({
   );
   await expect(featuredCard(page)).toHaveCount(0);
 });
-
-/** Later in the day: SOL has cooled off and DOGE leads. */
-const dogeLeads: Record<string, TickerFields> = {
-  ...solLeads,
-  SOLUSDT: ticker("133.50000000", "1.400"),
-  DOGEUSDT: ticker("0.18120000", "9.600"),
-};
 
 test("the evaluation is shared: a reload is served from the server's cache", async ({
   page,

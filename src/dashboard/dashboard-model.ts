@@ -432,11 +432,16 @@ function formatChange(
  * eight. The decimals are fixed for a magnitude, so a live price doesn't
  * change width as its trailing digits tick.
  */
-function formatPrice(price: number): string {
-  const magnitude = price > 0 ? Math.floor(Math.log10(price)) : 0;
-  const decimals = Math.min(8, Math.max(2, 3 - magnitude));
+export function formatPrice(price: number): string {
+  const decimals = priceDecimals(price);
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   }).format(price);
+}
+
+/** How many decimals a price of this magnitude is shown with. */
+export function priceDecimals(price: number): number {
+  const magnitude = price > 0 ? Math.floor(Math.log10(price)) : 0;
+  return Math.min(8, Math.max(2, 3 - magnitude));
 }

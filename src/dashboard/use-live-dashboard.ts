@@ -8,7 +8,7 @@ import {
   type Evaluation,
 } from "@/dashboard/dashboard-model";
 import { evaluateWithSwap } from "@/components/featured-swap";
-import { openMarketStream } from "@/dashboard/market-stream";
+import { openMarketStream, type MarketStream } from "@/dashboard/market-stream";
 import { trackedCoins } from "@/tracked-coins";
 
 const systemClock: Clock = { now: () => Date.now() };
@@ -40,18 +40,28 @@ export function useLiveDashboard(
   useEffect(() => evaluateWithSwap(model, evaluation), [model, evaluation]);
 
   // Hold the socket the model asks for: a fresh one for each new attempt,
-  // none while a reconnect is pending.
+  // none while a reconnect is pending. When the streams change, such as on
+  // a new Featured Coin, the same socket switches its subscriptions.
   useEffect(() => {
-    let held: { attempt: number; close: () => void } | null = null;
+    let held: { attempt: number; streams: string; stream: MarketStream } | null =
+      null;
     const follow = () => {
-      const wanted = model.view().socket;
-      if (held?.attempt === wanted?.attempt) return;
-      held?.close();
+      const { socket: wanted, streams } = model.view();
+      if (held && held.attempt === wanted?.attempt) {
+        const key = streams.join("/");
+        if (held.streams !== key) {
+          held.streams = key;
+          held.stream.setStreams(streams);
+        }
+        return;
+      }
+      held?.stream.close();
       held = wanted && {
         attempt: wanted.attempt,
-        close: openMarketStream({
+        streams: streams.join("/"),
+        stream: openMarketStream({
           baseUrl: binanceWsUrl,
-          coins: trackedCoins,
+          streams,
           onMessage: model.receive,
           onOpen: model.socketOpened,
           onClose: model.socketClosed,
@@ -62,7 +72,7 @@ export function useLiveDashboard(
     const unsubscribe = model.subscribe(follow);
     return () => {
       unsubscribe();
-      held?.close();
+      held?.stream.close();
     };
   }, [model, binanceWsUrl]);
 

@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
+import { CandleChart, ChartUnavailable } from "@/components/candle-chart";
 import { changeColor, QuoteAsset, StatValue } from "@/components/coin-card";
 import { LocalTime } from "@/components/local-time";
 import type { FeaturedCardView } from "@/dashboard/dashboard-model";
 
 /**
  * The full-width card presenting the Featured Coin: why it is featured, since
- * when, and the same live stats as a Coin Card.
+ * when, the same live stats as a Coin Card, and the Candle chart of the move
+ * that made it featured.
  */
 export function FeaturedCard({
-  card: { coin, data, featuredSince },
+  card: { coin, data, featuredSince, chart },
 }: {
   card: FeaturedCardView;
 }) {
@@ -81,6 +83,16 @@ export function FeaturedCard({
           </StatValue>
         </FeaturedStat>
       </dl>
+
+      {chart.state === "present" ? (
+        <CandleChart
+          key={coin.ticker}
+          coinName={coin.name}
+          candles={chart.candles}
+        />
+      ) : (
+        <ChartUnavailable />
+      )}
     </section>
   );
 }
