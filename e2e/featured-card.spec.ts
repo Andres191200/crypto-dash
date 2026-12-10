@@ -184,6 +184,10 @@ test("an open tab picks up a new evaluation without a reload", async ({
   fakeBinance.setTickers(solLeads);
   await page.goto("/");
   await expect(featuredCard(page).getByRole("heading")).toHaveText("Solana SOL");
+  // The stream opens once the page has hydrated, and with it the page's
+  // timer that re-requests the evaluation; advancing the clock before that
+  // would start the timer after the jump.
+  await fakeBinance.waitForStream("solusdt@ticker");
 
   // The next evaluation finds DOGE leading.
   fakeBinance.setTickers(dogeLeads);
