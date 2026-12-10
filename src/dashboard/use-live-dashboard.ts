@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { Candle } from "@/dashboard/binance-message";
 import {
   createDashboardModel,
+  type CandleHistoryRequest,
+  type CandleInterval,
   type Clock,
   type DashboardView,
   type Evaluation,
@@ -21,14 +24,16 @@ function logUnreadable(raw: string, reason: string) {
 }
 
 /**
- * Runs the dashboard model in the browser: feeds it the live market stream
- * and the passage of time and the visitor's query, and re-renders whenever
- * its view changes.
+ * Runs the dashboard model in the browser: feeds it the live market stream,
+ * the Candle histories it asks our server for, the passage of time and the
+ * visitor's query and Candle interval, and re-renders whenever its view
+ * changes.
  */
 export function useLiveDashboard(
   binanceWsUrl: string,
   evaluation: Evaluation | null,
   query: GridQuery,
+  candleInterval: CandleInterval,
 ): DashboardView {
   const [model] = useState(() =>
     createDashboardModel({
@@ -37,6 +42,7 @@ export function useLiveDashboard(
       evaluation,
       logUnreadable,
       query,
+      candleInterval,
     }),
   );
 
@@ -44,6 +50,42 @@ export function useLiveDashboard(
   useEffect(() => evaluateWithSwap(model, evaluation), [model, evaluation]);
 
   useEffect(() => model.setQuery(query), [model, query]);
+
+  useEffect(
+    () => model.setCandleInterval(candleInterval),
+    [model, candleInterval],
+  );
+
+  // Fetch the Candle history the model asks for from our server; a request
+  // it no longer asks for is abandoned.
+  useEffect(() => {
+    let fetching: {
+      request: CandleHistoryRequest;
+      controller: AbortController;
+    } | null = null;
+    const follow = () => {
+      const wanted = model.view().candleHistoryRequest;
+      if (fetching?.request === wanted) return;
+      fetching?.controller.abort();
+      fetching = wanted && { request: wanted, controller: new AbortController() };
+      if (!fetching) return;
+      const { request, controller } = fetching;
+      fetchCandleHistory(request, controller.signal).then(
+        (candles) => model.candleHistoryLoaded(request, candles),
+        () => {
+          if (!controller.signal.aborted) {
+            model.candleHistoryLoaded(request, null);
+          }
+        },
+      );
+    };
+    follow();
+    const unsubscribe = model.subscribe(follow);
+    return () => {
+      unsubscribe();
+      fetching?.controller.abort();
+    };
+  }, [model]);
 
   // Hold the socket the model asks for: a fresh one for each new attempt,
   // none while a reconnect is pending. When the streams change, such as on
@@ -107,4 +149,26 @@ export function useLiveDashboard(
   }, [model]);
 
   return useSyncExternalStore(model.subscribe, model.view, model.view);
+}
+
+/**
+ * A Candle history from our server, which caches it per coin and interval;
+ * the browser never asks Binance for one. Rejects when it is unavailable.
+ */
+async function fetchCandleHistory(
+  { coin, interval }: CandleHistoryRequest,
+  signal: AbortSignal,
+): Promise<Candle[]> {
+  const response = await fetch(
+    `/api/candles?coin=${coin}&interval=${interval}`,
+    { signal },
+  );
+  if (!response.ok) {
+    throw new Error(`The Candle history failed: ${response.status}`);
+  }
+  const candles: unknown = await response.json();
+  if (!Array.isArray(candles)) {
+    throw new Error("The Candle history is not a list of Candles");
+  }
+  return candles as Candle[];
 }
