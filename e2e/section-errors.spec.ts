@@ -60,6 +60,45 @@ test("a crash in the grid replaces only the grid, and the Featured Card keeps wo
   await expect(stat(featured, "Price")).toHaveText("143.50 USDT");
 });
 
+test("an error outside both sections shows the error page, and its Reload brings the dashboard back", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  await breakWebSocketOnce(page);
+  await page.goto("/");
+
+  await expect(
+    page.getByRole("heading", { name: "Something went wrong" }),
+  ).toBeVisible();
+  await expect(featuredCard(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Reload" }).click();
+
+  await expect(candleChart(page)).toHaveAttribute("data-candle-count", "96");
+  await expect(page.getByRole("list", { name: "Coin Cards" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Something went wrong" }),
+  ).toHaveCount(0);
+});
+
+/**
+ * Makes the browser refuse to open a WebSocket, on the first page load
+ * only: the dashboard's market stream, outside both sections, crashes as it
+ * opens. A reload finds WebSockets working again.
+ */
+async function breakWebSocketOnce(page: Page) {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("webSocketBroken")) return;
+    sessionStorage.setItem("webSocketBroken", "yes");
+    window.WebSocket = class {
+      constructor() {
+        throw new Error("WebSocket is unavailable");
+      }
+    } as unknown as typeof WebSocket;
+  });
+}
+
 /**
  * Makes one section of the page throw as it renders, through the app's
  * test-only fault switch (src/components/section-boundary.tsx).
