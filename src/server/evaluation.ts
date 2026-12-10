@@ -174,73 +174,66 @@ async function cachedCandleHistory(
  * A Symbol's last 24 hours of Candles at a Candle interval from Binance
  * REST, oldest first, the last one still open; `null` on failure.
  */
-async function fetchCandleHistory(
+function fetchCandleHistory(
   restUrl: string,
   symbol: CoinSymbol,
   interval: CandleInterval,
 ): Promise<Candle[] | null> {
   const count = CANDLES_IN_24_HOURS[interval];
-  const url = joinUrl(
+  return fetchFromBinance(
     restUrl,
     `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${count}`,
+    readCandlesResponse,
+    { event: "candle_history", symbol, interval },
   );
-  try {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      logEvent("error", "candle_history_failed", {
-        symbol,
-        interval,
-        status: response.status,
-        body: (await response.text()).slice(0, 200),
-      });
-      return null;
-    }
-    const candles = readCandlesResponse(await response.json());
-    if (!candles) {
-      logEvent("error", "candle_history_unreadable", { symbol, interval });
-    }
-    return candles;
-  } catch (error) {
-    logEvent("error", "candle_history_failed", {
-      symbol,
-      interval,
-      error: error instanceof Error ? error.message : String(error),
-    });
-    return null;
-  }
 }
 
 /**
  * One Symbol's 24h stats from Binance REST (its 24-hour ticker), or `null`
  * on failure.
  */
-async function fetchStats24h(
+function fetchStats24h(
   restUrl: string,
   symbol: CoinSymbol,
 ): Promise<Stats24h | null> {
-  const url = joinUrl(restUrl, `/api/v3/ticker/24hr?symbol=${symbol}`);
+  return fetchFromBinance(
+    restUrl,
+    `/api/v3/ticker/24hr?symbol=${symbol}`,
+    readStats24hResponse,
+    { event: "stats_24h", symbol },
+  );
+}
+
+/**
+ * GETs `path` from Binance REST, within the request timeout, and reads its
+ * JSON body with `read`. On failure it returns `null` and logs
+ * `<event>_failed`, or `<event>_unreadable` when the body doesn't have the
+ * shape `read` relies on, with the other fields given.
+ */
+async function fetchFromBinance<T>(
+  restUrl: string,
+  path: string,
+  read: (body: unknown) => T | null,
+  { event, ...fields }: { event: string } & Record<string, unknown>,
+): Promise<T | null> {
   try {
-    const response = await fetch(url, {
+    const response = await fetch(joinUrl(restUrl, path), {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
     if (!response.ok) {
-      logEvent("error", "stats_24h_request_failed", {
-        symbol,
+      logEvent("error", `${event}_failed`, {
+        ...fields,
         status: response.status,
         body: (await response.text()).slice(0, 200),
       });
       return null;
     }
-    const stats = readStats24hResponse(await response.json());
-    if (!stats) {
-      logEvent("error", "stats_24h_unreadable", { symbol });
-    }
-    return stats;
+    const result = read(await response.json());
+    if (result === null) logEvent("error", `${event}_unreadable`, fields);
+    return result;
   } catch (error) {
-    logEvent("error", "stats_24h_request_failed", {
-      symbol,
+    logEvent("error", `${event}_failed`, {
+      ...fields,
       error: error instanceof Error ? error.message : String(error),
     });
     return null;
