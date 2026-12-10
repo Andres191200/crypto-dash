@@ -1,11 +1,33 @@
 "use client";
 
 import { catchError, type ErrorInfo } from "next/error";
+import { useSyncExternalStore, type ReactNode } from "react";
 
 /**
- * The compact notice a crashed section shows in its place, so the rest of
- * the page keeps working around it. React reports the error to the console.
+ * An error boundary around one section of the dashboard, such as the
+ * Featured Card or the Coin Card grid: if the section crashes, only it is
+ * replaced, by a compact notice naming it, and the rest of the page keeps
+ * working.
  */
+export function SectionBoundary({
+  section,
+  children,
+}: {
+  /** The section's name, as the notice shows it, e.g. "Featured Card". */
+  section: string;
+  children: ReactNode;
+}) {
+  return (
+    <Boundary section={section}>
+      <InjectedFault section={section} />
+      {children}
+    </Boundary>
+  );
+}
+
+const Boundary = catchError(SectionFallback);
+
+/** The notice a crashed section shows in its place. */
 function SectionFallback(
   { section }: { section: string },
   { retry }: ErrorInfo,
@@ -27,9 +49,22 @@ function SectionFallback(
   );
 }
 
+const subscribeToNothing = () => () => {};
+
 /**
- * An error boundary around one section of the dashboard, such as the
- * Featured Card or the Coin Card grid: if the section crashes, only it is
- * replaced, by a compact notice naming it.
+ * Test-only fault switch: the section named by `window.__cryptoDashFault`
+ * throws as it renders in the browser, so end-to-end tests can crash a
+ * section on purpose (e2e/section-errors.spec.ts). Nothing sets it outside
+ * tests.
  */
-export const SectionBoundary = catchError(SectionFallback);
+function InjectedFault({ section }: { section: string }) {
+  const fault = useSyncExternalStore(
+    subscribeToNothing,
+    () => (window as { __cryptoDashFault?: string }).__cryptoDashFault ?? null,
+    () => null,
+  );
+  if (fault === section) {
+    throw new Error(`Injected fault in the ${section}`);
+  }
+  return null;
+}

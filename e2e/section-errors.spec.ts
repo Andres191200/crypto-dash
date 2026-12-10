@@ -35,6 +35,41 @@ test("a crash in the Candle chart replaces only the Featured Card, and the grid 
   );
 });
 
+test("a crash in the grid replaces only the grid, and the Featured Card keeps working", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  await injectFault(page, "Coin Card grid");
+  await page.goto("/");
+
+  await expect(sectionFallback(page, "Coin Card grid")).toBeVisible();
+  await expect(page.getByRole("list", { name: "Coin Cards" })).toHaveCount(0);
+
+  const featured = featuredCard(page);
+  await expect(candleChart(page)).toHaveAttribute("data-candle-count", "96");
+  await fakeBinance.waitForStream("solusdt@ticker");
+  fakeBinance.sendTicker("SOLUSDT", {
+    c: "143.50000000",
+    P: "8.660",
+    h: "144.10000000",
+    l: "131.02000000",
+    v: "8432110.12000000",
+    q: "1180543210.55000000",
+  });
+  await expect(stat(featured, "Price")).toHaveText("143.50 USDT");
+});
+
+/**
+ * Makes one section of the page throw as it renders, through the app's
+ * test-only fault switch (src/components/section-boundary.tsx).
+ */
+async function injectFault(page: Page, section: string) {
+  await page.addInitScript((section) => {
+    (window as { __cryptoDashFault?: string }).__cryptoDashFault = section;
+  }, section);
+}
+
 /**
  * Breaks the browser's ResizeObserver, which the Candle chart, its only
  * user on the page, needs to size itself: the chart crashes as it is

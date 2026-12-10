@@ -38,10 +38,12 @@ export function LiveDashboard({
             </SectionBoundary>
           )}
           {/* The toolbar sits with the grid it applies to. */}
-          <div className="flex flex-col gap-4">
-            <GridToolbar query={query} onQueryChange={setQuery} />
-            <CoinGrid grid={view.grid} />
-          </div>
+          <SectionBoundary section="Coin Card grid">
+            <div className="flex flex-col gap-4">
+              <GridToolbar query={query} onQueryChange={setQuery} />
+              <CoinGrid grid={view.grid} />
+            </div>
+          </SectionBoundary>
         </div>
       </DashboardLayout>
       <ReconnectingToast
