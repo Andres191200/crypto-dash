@@ -15,6 +15,7 @@ import {
 } from "@/dashboard/dashboard-model";
 import { logEvent } from "@/server/log";
 import { trackedCoins, type CoinSymbol } from "@/tracked-coins";
+import { joinUrl } from "@/url";
 
 /** The cache tag of the shared evaluation, to drop it on demand. */
 export const EVALUATION_CACHE_TAG = "evaluation";
@@ -179,7 +180,10 @@ async function fetchCandleHistory(
   interval: CandleInterval,
 ): Promise<Candle[] | null> {
   const count = CANDLES_IN_24_HOURS[interval];
-  const url = `${restUrl.replace(/\/$/, "")}/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${count}`;
+  const url = joinUrl(
+    restUrl,
+    `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${count}`,
+  );
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
@@ -216,7 +220,7 @@ async function fetchStats24h(
   restUrl: string,
   symbol: CoinSymbol,
 ): Promise<Stats24h | null> {
-  const url = `${restUrl.replace(/\/$/, "")}/api/v3/ticker/24hr?symbol=${symbol}`;
+  const url = joinUrl(restUrl, `/api/v3/ticker/24hr?symbol=${symbol}`);
   try {
     const response = await fetch(url, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

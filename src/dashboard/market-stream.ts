@@ -1,4 +1,5 @@
 import type { StreamName } from "@/dashboard/binance-message";
+import { joinUrl } from "@/url";
 
 /** One open combined-stream socket to Binance. */
 export type MarketStream = {
@@ -34,7 +35,7 @@ export function openMarketStream({
   onClose: () => void;
 }): MarketStream {
   const socket = new WebSocket(
-    `${baseUrl.replace(/\/$/, "")}/stream?streams=${streams.join("/")}`,
+    joinUrl(baseUrl, `/stream?streams=${streams.join("/")}`),
   );
   /** The streams the socket carries, as far as Binance has been told. */
   let carried = new Set(streams);
