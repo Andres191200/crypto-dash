@@ -18,6 +18,8 @@ export function FeaturedCard({
   return (
     <section
       aria-label="Featured Card"
+      // Named so a Featured Card swap crossfades it (globals.css).
+      style={{ viewTransitionName: "featured-card" }}
       className="flex flex-col gap-6 rounded-2xl border border-border bg-surface p-5 sm:min-h-[28rem] sm:p-6 lg:min-h-[36rem]"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

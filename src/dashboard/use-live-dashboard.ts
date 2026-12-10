@@ -7,6 +7,7 @@ import {
   type DashboardView,
   type Evaluation,
 } from "@/dashboard/dashboard-model";
+import { evaluateWithSwap } from "@/components/featured-swap";
 import { openMarketStream } from "@/dashboard/market-stream";
 import { trackedCoins } from "@/tracked-coins";
 
@@ -36,7 +37,7 @@ export function useLiveDashboard(
   );
 
   // A re-requested evaluation arrives as a new prop.
-  useEffect(() => model.evaluate(evaluation), [model, evaluation]);
+  useEffect(() => evaluateWithSwap(model, evaluation), [model, evaluation]);
 
   useEffect(
     () =>

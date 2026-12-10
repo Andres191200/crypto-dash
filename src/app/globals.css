@@ -14,6 +14,11 @@
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
+  /* Motion curves: strong ease-out for entering and exiting, strong
+     ease-in-out for moving on screen. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
   /* State indication: a loading slot breathes, so it never reads as the
      static "—" shown once data is known to be missing. Opacity only, on the
      compositor, so it stays smooth while the page is still loading. */
@@ -33,4 +38,68 @@
 body {
   background: var(--color-background);
   color: var(--color-foreground);
+}
+
+/* The Featured Card swap, a view transition (src/components/featured-swap.ts).
+   A rare, system-initiated change: it bridges the swap so the previous
+   Featured Coin is seen returning to its place. Cards that stay glide to
+   their new slots, the Featured Card crossfades between coins, and a card
+   entering or leaving fades with a slight scale. */
+::view-transition-group(*) {
+  animation-duration: 300ms;
+  animation-timing-function: var(--ease-in-out);
+}
+
+::view-transition-old(featured-card):only-child,
+::view-transition-old(*.coin-card):only-child {
+  animation: 150ms var(--ease-out) both swap-out;
+}
+
+/* Enters once the cards around it have started making room. */
+::view-transition-new(featured-card):only-child,
+::view-transition-new(*.coin-card):only-child {
+  animation: 200ms var(--ease-out) 100ms both swap-in;
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes swap-out {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+/* Reduced motion: nothing moves or scales; changes still crossfade. */
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*) {
+    animation-name: none;
+  }
+
+  ::view-transition-old(featured-card):only-child,
+  ::view-transition-old(*.coin-card):only-child {
+    animation-name: fade-out;
+  }
+
+  ::view-transition-new(featured-card):only-child,
+  ::view-transition-new(*.coin-card):only-child {
+    animation-name: fade-in;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fade-out {
+  to {
+    opacity: 0;
+  }
 }

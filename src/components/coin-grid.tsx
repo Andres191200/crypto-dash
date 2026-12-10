@@ -9,7 +9,12 @@ export function CoinGrid({ cards }: { cards: readonly CoinCardView[] }) {
       className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
     >
       {cards.map((card) => (
-        <li key={card.coin.ticker}>
+        <li
+          key={card.coin.ticker}
+          // Named so a Featured Card swap can move each card (globals.css).
+          className="[view-transition-class:coin-card]"
+          style={{ viewTransitionName: `coin-${card.coin.ticker}` }}
+        >
           <CoinCard card={card} />
         </li>
       ))}
