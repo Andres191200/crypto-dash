@@ -1,5 +1,5 @@
 import { useLayoutEffect, useState } from "react";
-import { flushSync } from "react-dom";
+import { asViewTransition } from "@/components/view-transition";
 import type { CoinCardView } from "@/dashboard/dashboard-model";
 import type { Ticker } from "@/tracked-coins";
 
@@ -23,24 +23,10 @@ export function useGlidingOrder(
   useLayoutEffect(() => {
     if (!reorders) return;
     const next = targetKey.split(",") as Ticker[];
-    glide(() => setShown(next));
+    asViewTransition(() => setShown(next));
   }, [reorders, targetKey]);
 
   return reorders ? inOrder(cards, shown) : cards;
-}
-
-/** Applies `update` as a view transition, where the browser can. */
-function glide(update: () => void): void {
-  if (
-    typeof document.startViewTransition !== "function" ||
-    document.visibilityState === "hidden"
-  ) {
-    update();
-    return;
-  }
-  const transition = document.startViewTransition(() => flushSync(update));
-  // A skipped transition still applies the update; nothing to report.
-  transition.ready.catch(() => {});
 }
 
 /** Whether the tickers both lists hold come in the same order in each. */
