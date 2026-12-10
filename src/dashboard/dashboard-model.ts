@@ -143,6 +143,12 @@ export type Evaluation = {
   candles: readonly Candle[] | null;
 };
 
+/** What the grid can be sorted by, besides Default Order. */
+export type SortCriterion = "change" | "name" | "volume";
+
+/** A sort direction; ascending Name is A–Z. */
+export type SortDirection = "asc" | "desc";
+
 /**
  * The visitor's query on the grid, as it lives in the URL. It never affects
  * the Featured Card.
@@ -150,10 +156,17 @@ export type Evaluation = {
 export type GridQuery = {
   /** Text to find, case-insensitive, anywhere in a coin's ticker or name. */
   search: string;
-};
+} & (
+  | { sort: "default"; direction: null }
+  | { sort: SortCriterion; direction: SortDirection }
+);
 
 /** No query: every Coin Card, in Default Order. */
-export const defaultGridQuery: GridQuery = { search: "" };
+export const defaultGridQuery: GridQuery = {
+  search: "",
+  sort: "default",
+  direction: null,
+};
 
 /** Whether two queries ask for the same grid. */
 export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
@@ -228,6 +241,11 @@ const DISCONNECTED_AFTER_ATTEMPTS = 5;
  * even if it is still open.
  */
 const STALLED_AFTER_MS = 10_000;
+/**
+ * Sorted by a live value, the grid re-sorts on its own at most this often
+ * and holds its order in between, so cards don't jump while being read.
+ */
+const RESORT_EVERY_MS = 60_000;
 
 export function createDashboardModel({
   coins,
@@ -285,6 +303,13 @@ export function createDashboardModel({
    */
   let lastHeardAt = clock.now();
   let query = initialQuery;
+  /**
+   * Every Tracked Coin in the grid's current order, held between sorts;
+   * the Featured Coin keeps its place, for when it returns to the grid.
+   */
+  let order = sorted(coins);
+  /** When `order` was last sorted. */
+  let sortedAt = clock.now();
   takeCandleHistory();
   let current = render();
   const listeners = new Set<() => void>();
@@ -352,7 +377,7 @@ export function createDashboardModel({
 
   function render(): DashboardView {
     const featured = featuredCoin();
-    const cards = coins
+    const cards = order
       .filter((coin) => coin !== featured && matches(coin, query))
       .map(cardView);
     return {
@@ -381,6 +406,50 @@ export function createDashboardModel({
     };
   }
 
+  /** Sorts the grid afresh; returns whether its order changed. */
+  function resort(): boolean {
+    const next = sorted(coins);
+    sortedAt = clock.now();
+    if (next.every((coin, i) => coin === order[i])) return false;
+    order = next;
+    return true;
+  }
+
+  /** When the grid next re-sorts on its own; `null` if it never does. */
+  function resortAt(): number | null {
+    return query.sort === "change" || query.sort === "volume"
+      ? sortedAt + RESORT_EVERY_MS
+      : null;
+  }
+
+  /**
+   * The coins in the order of the visitor's sort. Ties keep Default Order,
+   * and coins with no data to sort by yet go last.
+   */
+  function sorted(unsorted: readonly TrackedCoin[]): TrackedCoin[] {
+    if (query.sort === "default") return [...unsorted];
+    const { sort, direction } = query;
+    const sign = direction === "asc" ? 1 : -1;
+    const value = (coin: TrackedCoin): number | undefined => {
+      const ticker = tickerOf(coin);
+      return sort === "change" ? ticker?.changePercent : ticker?.quoteVolume;
+    };
+    // `sort` is stable, so ties keep the order they came in.
+    return [...unsorted].sort((a, b) => {
+      if (sort === "name") return sign * a.name.localeCompare(b.name, "en");
+      const [x, y] = [value(a), value(b)];
+      if (x === undefined || y === undefined) {
+        return Number(x === undefined) - Number(y === undefined);
+      }
+      return sign * (x - y);
+    });
+  }
+
+  /** A coin's latest 24-hour ticker: live, else the evaluation's. */
+  function tickerOf(coin: TrackedCoin): Ticker24h | undefined {
+    return tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+  }
+
   /**
    * Explains an empty grid, so a search that found only the Featured Coin
    * never reads as the coin not existing.
@@ -397,7 +466,7 @@ export function createDashboardModel({
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
-    const ticker = tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+    const ticker = tickerOf(coin);
     const data: CardData = ticker
       ? { state: "present", stats: formatStats(ticker) }
       : { state: waitedTooLong ? "missing" : "loading" };
@@ -489,6 +558,7 @@ export function createDashboardModel({
     setQuery(next) {
       if (sameGridQuery(query, next)) return;
       query = next;
+      resort();
       changed();
     },
     setCandleInterval(next) {
@@ -535,6 +605,10 @@ export function createDashboardModel({
         status = "disconnected";
         viewChanged = true;
       }
+      const resortDue = resortAt();
+      if (resortDue !== null && now >= resortDue && resort()) {
+        viewChanged = true;
+      }
       if (viewChanged) changed();
     },
     nextTickAt() {
@@ -543,6 +617,7 @@ export function createDashboardModel({
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         status === "reconnecting" ? droppedAt + DISCONNECTED_AFTER_MS : null,
+        resortAt(),
       ].filter((at) => at !== null);
       return due.length > 0 ? Math.min(...due) : null;
     },
