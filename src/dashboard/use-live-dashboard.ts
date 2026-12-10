@@ -6,6 +6,7 @@ import {
   type Clock,
   type DashboardView,
   type Evaluation,
+  type GridQuery,
 } from "@/dashboard/dashboard-model";
 import { evaluateWithSwap } from "@/components/featured-swap";
 import { openMarketStream, type MarketStream } from "@/dashboard/market-stream";
@@ -21,11 +22,13 @@ function logUnreadable(raw: string, reason: string) {
 
 /**
  * Runs the dashboard model in the browser: feeds it the live market stream
- * and the passage of time, and re-renders whenever its view changes.
+ * and the passage of time and the visitor's query, and re-renders whenever
+ * its view changes.
  */
 export function useLiveDashboard(
   binanceWsUrl: string,
   evaluation: Evaluation | null,
+  query: GridQuery,
 ): DashboardView {
   const [model] = useState(() =>
     createDashboardModel({
@@ -33,11 +36,14 @@ export function useLiveDashboard(
       clock: systemClock,
       evaluation,
       logUnreadable,
+      query,
     }),
   );
 
   // A re-requested evaluation arrives as a new prop.
   useEffect(() => evaluateWithSwap(model, evaluation), [model, evaluation]);
+
+  useEffect(() => model.setQuery(query), [model, query]);
 
   // Hold the socket the model asks for: a fresh one for each new attempt,
   // none while a reconnect is pending. When the streams change, such as on

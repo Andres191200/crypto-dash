@@ -55,8 +55,15 @@ export type ConnectionStatus = "live" | "reconnecting" | "disconnected";
 export type DashboardView = {
   /** The Featured Card, or `null` when there is no Featured Coin. */
   featured: FeaturedCardView | null;
-  /** The Coin Cards of every Tracked Coin except the Featured Coin. */
-  grid: { cards: readonly CoinCardView[] };
+  grid: {
+    /**
+     * The Coin Cards of every Tracked Coin except the Featured Coin that
+     * match the visitor's query.
+     */
+    cards: readonly CoinCardView[];
+    /** Why the grid is empty, e.g. "SOL is featured above"; else `null`. */
+    emptyMessage: string | null;
+  };
   connection: { status: ConnectionStatus; dimmed: boolean };
   /**
    * The market stream socket the transport should hold: while it is
@@ -92,6 +99,25 @@ export type Evaluation = {
 };
 
 /**
+ * The visitor's query on the grid, as it lives in the URL. It never affects
+ * the Featured Card.
+ */
+export type GridQuery = {
+  /** Text to find, case-insensitive, anywhere in a coin's ticker or name. */
+  search: string;
+};
+
+/** No query: every Coin Card, in Default Order. */
+export const defaultGridQuery: GridQuery = { search: "" };
+
+/** Whether two queries ask for the same grid. */
+export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
+  return (Object.keys(a) as (keyof GridQuery)[]).every(
+    (key) => a[key] === b[key],
+  );
+}
+
+/**
  * The dashboard model: all product logic, with no React, network or real
  * clock. Its methods don't rely on `this`, so they can be passed around.
  */
@@ -110,6 +136,8 @@ export type DashboardModel = {
    * Reports after the first, until a new socket is asked for, are ignored.
    */
   socketClosed(): void;
+  /** Apply the visitor's query to the grid, immediately. */
+  setQuery(query: GridQuery): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
   /**
@@ -154,12 +182,15 @@ export function createDashboardModel({
   clock,
   evaluation = null,
   logUnreadable = () => {},
+  query: initialQuery = defaultGridQuery,
 }: {
   /** The Tracked Coins, in Default Order. */
   coins: readonly TrackedCoin[];
   clock: Clock;
   /** The server's evaluation, or `null` when there is none. */
   evaluation?: Evaluation | null;
+  /** The visitor's query, e.g. from a shared URL. */
+  query?: GridQuery;
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
@@ -196,6 +227,7 @@ export function createDashboardModel({
    * delivered a message. Silence for too long means the feed has stalled.
    */
   let lastHeardAt = clock.now();
+  let query = initialQuery;
   let current = render();
   const listeners = new Set<() => void>();
 
@@ -238,6 +270,9 @@ export function createDashboardModel({
 
   function render(): DashboardView {
     const featured = featuredCoin();
+    const cards = coins
+      .filter((coin) => coin !== featured && matches(coin, query))
+      .map(cardView);
     return {
       featured:
         latest && featured
@@ -250,7 +285,8 @@ export function createDashboardModel({
             }
           : null,
       grid: {
-        cards: coins.filter((coin) => coin !== featured).map(cardView),
+        cards,
+        emptyMessage: emptyGridMessage(cards, featured),
       },
       connection: { status, dimmed: status !== "live" },
       socket,
@@ -261,6 +297,21 @@ export function createDashboardModel({
           : []),
       ],
     };
+  }
+
+  /**
+   * Explains an empty grid, so a search that found only the Featured Coin
+   * never reads as the coin not existing.
+   */
+  function emptyGridMessage(
+    cards: readonly CoinCardView[],
+    featuredCoin: TrackedCoin | undefined,
+  ): string | null {
+    if (cards.length > 0) return null;
+    if (featuredCoin && matches(featuredCoin, query)) {
+      return `${featuredCoin.ticker} is featured above`;
+    }
+    return "No coins match";
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
@@ -336,6 +387,11 @@ export function createDashboardModel({
       drop();
       changed();
     },
+    setQuery(next) {
+      if (sameGridQuery(query, next)) return;
+      query = next;
+      changed();
+    },
     tick() {
       const now = clock.now();
       let viewChanged = false;
@@ -380,6 +436,15 @@ export function createDashboardModel({
       return () => listeners.delete(listener);
     },
   };
+}
+
+/** Whether a coin matches the search, by ticker or name. */
+function matches(coin: TrackedCoin, { search }: GridQuery): boolean {
+  const text = search.toLowerCase();
+  return (
+    coin.ticker.toLowerCase().includes(text) ||
+    coin.name.toLowerCase().includes(text)
+  );
 }
 
 /**
