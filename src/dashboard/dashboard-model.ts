@@ -74,6 +74,12 @@ export type Evaluation = {
   tickers: Partial<Record<CoinSymbol, Ticker24h>>;
 };
 
+/** What the grid can be sorted by, besides Default Order. */
+export type SortCriterion = "change" | "name" | "volume";
+
+/** A sort direction; ascending Name is A–Z. */
+export type SortDirection = "asc" | "desc";
+
 /**
  * The visitor's query on the grid, as it lives in the URL. It never affects
  * the Featured Card.
@@ -81,10 +87,17 @@ export type Evaluation = {
 export type GridQuery = {
   /** Text to find, case-insensitive, anywhere in a coin's ticker or name. */
   search: string;
-};
+} & (
+  | { sort: "default"; direction: null }
+  | { sort: SortCriterion; direction: SortDirection }
+);
 
 /** No query: every Coin Card, in Default Order. */
-export const defaultGridQuery: GridQuery = { search: "" };
+export const defaultGridQuery: GridQuery = {
+  search: "",
+  sort: "default",
+  direction: null,
+};
 
 /** Whether two queries ask for the same grid. */
 export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
@@ -225,7 +238,7 @@ export function createDashboardModel({
 
   function render(): DashboardView {
     const featuredCoin = coins.find((coin) => coin.ticker === latest?.featured);
-    const cards = coins
+    const cards = sorted(coins)
       .filter((coin) => coin !== featuredCoin && matches(coin, query))
       .map(cardView);
     return {
@@ -240,6 +253,34 @@ export function createDashboardModel({
       connection: { status, dimmed: status !== "live" },
       socket,
     };
+  }
+
+  /**
+   * The coins in the order of the visitor's sort. Ties keep Default Order,
+   * and coins with no data to sort by yet go last.
+   */
+  function sorted(unsorted: readonly TrackedCoin[]): TrackedCoin[] {
+    if (query.sort === "default") return [...unsorted];
+    const { sort, direction } = query;
+    const sign = direction === "asc" ? 1 : -1;
+    const value = (coin: TrackedCoin): number | undefined => {
+      const ticker = tickerOf(coin);
+      return sort === "change" ? ticker?.changePercent : ticker?.quoteVolume;
+    };
+    // `sort` is stable, so ties keep the order they came in.
+    return [...unsorted].sort((a, b) => {
+      if (sort === "name") return sign * a.name.localeCompare(b.name, "en");
+      const [x, y] = [value(a), value(b)];
+      if (x === undefined || y === undefined) {
+        return Number(x === undefined) - Number(y === undefined);
+      }
+      return sign * (x - y);
+    });
+  }
+
+  /** A coin's latest 24-hour ticker: live, else the evaluation's. */
+  function tickerOf(coin: TrackedCoin): Ticker24h | undefined {
+    return tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
   }
 
   /**
@@ -258,7 +299,7 @@ export function createDashboardModel({
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
-    const ticker = tickers.get(coin.symbol) ?? latest?.tickers[coin.symbol];
+    const ticker = tickerOf(coin);
     const data: CardData = ticker
       ? { state: "present", stats: formatStats(ticker) }
       : { state: waitedTooLong ? "missing" : "loading" };
