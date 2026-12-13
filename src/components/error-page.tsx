@@ -1,5 +1,7 @@
 "use client";
 
+import { buttonClassName } from "@/components/button";
+
 /**
  * The friendly page shown when an error escapes every section's boundary,
  * so a visitor is never left with a blank screen. Reload starts the page
@@ -19,7 +21,7 @@ export function ErrorPage() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="h-10 rounded-lg border border-border bg-surface px-4 text-sm font-medium hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-muted/30 focus-visible:outline-none"
+          className={buttonClassName}
         >
           Reload
         </button>

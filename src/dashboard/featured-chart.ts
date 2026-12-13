@@ -44,6 +44,11 @@ export type FeaturedChart = {
    */
   evaluated(sameCoin: boolean): void;
   setInterval(interval: CandleInterval): boolean;
+  /**
+   * The chart is unavailable: ask our server for its Candle history again,
+   * showing it loading meanwhile.
+   */
+  retry(): boolean;
   /** A live Candle from the `@kline_<interval>` stream. */
   receive(
     symbol: CoinSymbol,
@@ -142,6 +147,14 @@ export function createFeaturedChart({
       if (next === interval) return false;
       interval = next;
       restart();
+      return true;
+    },
+    retry() {
+      const featured = featuredCoin();
+      if (chart.state !== "unavailable" || !featured) return false;
+      chart = { state: "loading" };
+      request = { coin: featured.ticker, interval };
+      backfilling = false;
       return true;
     },
     receive(symbol, candleInterval, candle) {

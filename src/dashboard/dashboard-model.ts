@@ -39,6 +39,7 @@ import {
 import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 export {
+  CANDLE_INTERVAL_NAMES,
   CANDLE_INTERVALS,
   CANDLES_IN_24_HOURS,
   DEFAULT_CANDLE_INTERVAL,
@@ -54,6 +55,7 @@ export type {
 export { selectFeaturedCoin } from "@/dashboard/featured-coin";
 export {
   formatPrice,
+  formatPriceWith,
   priceDecimals,
   type CoinStats,
 } from "@/dashboard/format";
@@ -176,6 +178,16 @@ export type DashboardModel = {
     request: CandleHistoryRequest,
     candles: readonly Candle[] | null,
   ): void;
+  /**
+   * Ask again for the Featured Card's Candle history after it could not be
+   * loaded; nothing while the chart is shown or loading.
+   */
+  retryCandleHistory(): void;
+  /**
+   * Reconnect at once rather than wait out the backoff, e.g. when the
+   * browser comes back online; nothing while a socket is held.
+   */
+  reconnectNow(): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
   /**
@@ -328,6 +340,12 @@ export function createDashboardModel({
     },
     candleHistoryLoaded(request, candles) {
       if (chart.loaded(request, candles)) changed();
+    },
+    retryCandleHistory() {
+      if (chart.retry()) changed();
+    },
+    reconnectNow() {
+      if (connection.reconnectNow()) changed();
     },
     tick() {
       let viewChanged = false;

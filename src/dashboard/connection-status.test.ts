@@ -256,4 +256,28 @@ describe("Connection Status", () => {
     expect(status(model)).toBe("connecting");
     expect(model.view().socket).toBeNull();
   });
+
+  test("while a reconnect is pending, reconnecting now asks for a fresh socket at once", () => {
+    const { model, failUntilDisconnected } = newDashboard();
+    model.socketOpened();
+    model.socketClosed();
+    failUntilDisconnected();
+    expect(model.view().socket).toBeNull();
+
+    model.reconnectNow();
+
+    expect(model.view().socket).not.toBeNull();
+    model.socketOpened();
+    expect(status(model)).toBe("live");
+  });
+
+  test("reconnecting now does nothing while a socket is held", () => {
+    const { model } = newDashboard();
+    model.socketOpened();
+    const before = model.view();
+
+    model.reconnectNow();
+
+    expect(model.view()).toBe(before);
+  });
 });

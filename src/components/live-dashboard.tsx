@@ -30,7 +30,7 @@ export function LiveDashboard({
 }) {
   const [query, setQuery] = useGridQuery();
   const [candleInterval, setCandleInterval] = useCandleInterval();
-  const view = useLiveDashboard(
+  const { view, retryCandleHistory } = useLiveDashboard(
     binanceWsUrl,
     evaluation,
     query,
@@ -55,6 +55,7 @@ export function LiveDashboard({
                 card={view.featured}
                 candleInterval={view.candleInterval}
                 onCandleIntervalChange={setCandleInterval}
+                onRetryChart={retryCandleHistory}
               />
             </SectionBoundary>
           )}

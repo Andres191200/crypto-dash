@@ -12,9 +12,12 @@ import {
   type UTCTimestamp,
 } from "lightweight-charts";
 import { useEffect, useRef } from "react";
+import { compactButtonClassName } from "@/components/button";
 import type { Candle } from "@/dashboard/binance-message";
 import {
+  CANDLE_INTERVAL_NAMES,
   formatPrice,
+  formatPriceWith,
   priceDecimals,
   type CandleInterval,
 } from "@/dashboard/dashboard-model";
@@ -78,9 +81,19 @@ export function CandleChart({
         tickMarkFormatter: tickMark,
         // Resizing keeps the 24 hours in view rather than each Candle's width.
         lockVisibleTimeRangeOnResize: true,
+        // The history starts 24 hours ago, so there is nothing to scroll to
+        // before it; pinning the edge also keeps the first time label
+        // inside the axis rather than clipped.
+        fixLeftEdge: true,
       },
       // The chart's times are UTC; show them in the visitor's time zone.
       localization: { timeFormatter: crosshairTime },
+      // A vertical swipe or wheel over the chart scrolls the page, never
+      // the chart: on a phone the chart is most of the screen, and it must
+      // not trap the visitor on their way to the grid. Horizontal drags,
+      // horizontal wheel and pinch still explore the 24 hours.
+      handleScroll: { vertTouchDrag: false },
+      handleScale: { mouseWheel: false },
     });
     chartRef.current = chart;
     seriesRef.current = chart.addSeries(CandlestickSeries, {
@@ -116,6 +129,13 @@ export function CandleChart({
       series.applyOptions({
         priceFormat: { type: "price", precision: decimals, minMove: 10 ** -decimals },
       });
+      // The price scale and crosshair read prices as the cards do, with
+      // thousands separators (124,000.00, not 124000.00).
+      chartRef.current?.applyOptions({
+        localization: {
+          priceFormatter: (price: number) => formatPriceWith(price, decimals),
+        },
+      });
       series.setData(candles.map(chartCandle));
       if (!drawn) chartRef.current?.timeScale().fitContent();
     }
@@ -125,7 +145,7 @@ export function CandleChart({
   const current = candles.at(-1);
   return (
     <figure
-      aria-label={`${coinName} Candle chart, last 24 hours of ${interval} Candles`}
+      aria-label={`${coinName} Candle chart, last 24 hours, one Candle every ${CANDLE_INTERVAL_NAMES[interval]}`}
       data-candle-count={candles.length}
       className="relative min-h-64 flex-1"
     >
@@ -143,24 +163,39 @@ export function CandleChart({
 
 /**
  * The space a Candle chart takes while the Candle history of a newly
- * selected interval is on its way from our server.
+ * selected interval is on its way from our server, or when it failed to
+ * load. One status region for both, so a load that fails is announced.
+ * An unavailable chart offers to try again.
  */
-export function ChartLoading() {
+export function ChartPlaceholder({
+  state,
+  onRetry,
+}: {
+  state: "loading" | "unavailable";
+  onRetry: () => void;
+}) {
   return (
     <div
       role="status"
-      className="flex min-h-64 flex-1 items-center justify-center rounded-xl border border-dashed border-border"
+      className="flex min-h-64 flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border px-4 text-center text-sm text-muted"
     >
-      <p className="text-sm text-muted">Loading chart…</p>
-    </div>
-  );
-}
-
-/** The space a Candle chart takes when its Candle history failed to load. */
-export function ChartUnavailable() {
-  return (
-    <div className="flex min-h-64 flex-1 items-center justify-center rounded-xl border border-dashed border-border">
-      <p className="text-sm text-muted">Chart unavailable</p>
+      {state === "loading" ? (
+        <p>Loading chart…</p>
+      ) : (
+        <>
+          <p className="font-medium">Chart unavailable</p>
+          <p className="max-w-sm text-balance">
+            The Candle history couldn’t be loaded.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className={`mt-3 ${compactButtonClassName}`}
+          >
+            Try again
+          </button>
+        </>
+      )}
     </div>
   );
 }

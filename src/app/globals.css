@@ -11,8 +11,10 @@
   /* 24h Change direction. */
   --color-up: #3dd68c;
   --color-down: #ff6370;
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* A system face stands in should Geist ever be missing, never the
+     browser's default serif. */
+  --font-sans: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono, ui-monospace), ui-monospace, monospace;
 
   /* Motion curves: strong ease-out for entering and exiting, strong
      ease-in-out for moving on screen. */
@@ -33,6 +35,17 @@
 
 :root {
   color-scheme: dark;
+  /* The page's own scrollbar, in the theme's tones. */
+  scrollbar-color: var(--color-border) var(--color-background);
+  /* No system tap flash on touch: every control answers a press in the
+     theme's own tones (active states). */
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Selected text in a neutral tone: the signal colours are kept for data. */
+::selection {
+  background: color-mix(in srgb, var(--color-muted) 35%, transparent);
+  color: var(--color-foreground);
 }
 
 body {

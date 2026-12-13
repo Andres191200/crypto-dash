@@ -47,6 +47,11 @@ export type Connection = {
   opened(): boolean;
   /** Reports after the first, until a new socket is asked for, are ignored. */
   closed(): boolean;
+  /**
+   * Skips the wait for a pending reconnect, e.g. when the browser comes
+   * back online; nothing while a socket is held.
+   */
+  reconnectNow(): boolean;
   tick(): boolean;
   nextTickAt(): number | null;
 };
@@ -102,6 +107,14 @@ export function createConnection(clock: Clock): Connection {
         : Math.min(FIRST_BACKOFF_MS * 2 ** retries, MAX_BACKOFF_MS));
   }
 
+  /** Asks for a fresh socket in place of the pending reconnect. */
+  function reconnect(now: number) {
+    reconnectAt = null;
+    retries++;
+    socket = { attempt: ++attempt };
+    lastHeardAt = now;
+  }
+
   /**
    * Whether the page is still trying to get the feed going, before it gives
    * up and is Disconnected.
@@ -128,6 +141,11 @@ export function createConnection(clock: Clock): Connection {
       drop();
       return true;
     },
+    reconnectNow() {
+      if (reconnectAt === null) return false;
+      reconnect(clock.now());
+      return true;
+    },
     tick() {
       const now = clock.now();
       let changed = false;
@@ -136,10 +154,7 @@ export function createConnection(clock: Clock): Connection {
         changed = true;
       }
       if (reconnectAt !== null && now >= reconnectAt) {
-        reconnectAt = null;
-        retries++;
-        socket = { attempt: ++attempt };
-        lastHeardAt = now;
+        reconnect(now);
         changed = true;
       }
       if (stillTrying() && now >= droppedAt + DISCONNECTED_AFTER_MS) {

@@ -9,6 +9,19 @@ const changeColor: Record<CoinStats["direction"], string> = {
   flat: "text-muted",
 };
 
+/**
+ * A Coin Card price's type size, a step smaller for each longer magnitude,
+ * so a six- or seven-digit price still fits beside the 24h Change. A price
+ * keeps its length while it ticks (`formatPrice`), so its size holds too.
+ */
+function cardPriceSize(price: string | undefined): string {
+  const length = price?.length ?? 0;
+  if (length >= 12) return "text-sm";
+  if (length >= 10) return "text-base";
+  if (length >= 9) return "text-lg";
+  return "text-xl";
+}
+
 /** The colour of a card's 24h Change: green up, red down. */
 export function changeClassName(data: CardData): string {
   return data.state === "present" ? changeColor[data.stats.direction] : "";
@@ -31,13 +44,15 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
       </div>
 
       <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm tabular-nums">
-        <div className="col-span-2 flex items-start justify-between gap-3">
+        {/* Price and 24h Change share a subgrid, so their labels share a
+            line and their values a baseline, whatever size the price is. */}
+        <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-x-3 gap-y-1">
           <Stat
             label="Price"
             data={data}
             skeleton="w-28"
-            className="flex min-w-0 flex-col gap-1"
-            valueClassName="h-7 text-xl leading-7 font-medium"
+            className="row-span-2 grid grid-rows-subgrid items-baseline"
+            valueClassName={`h-7 leading-7 font-medium whitespace-nowrap ${cardPriceSize(stats?.price)}`}
           >
             {stats?.price} <QuoteAsset />
           </Stat>
@@ -45,8 +60,8 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
             label="24h Change"
             data={data}
             skeleton="w-14"
-            className="flex flex-col items-end gap-1"
-            valueClassName={`h-5 leading-5 font-medium ${changeClassName(data)}`}
+            className="row-span-2 grid grid-rows-subgrid items-baseline justify-items-end"
+            valueClassName={`h-5 leading-5 font-medium whitespace-nowrap ${changeClassName(data)}`}
           >
             {stats?.change}
           </Stat>
@@ -55,7 +70,7 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
           label="24h High"
           data={data}
           skeleton="w-20"
-          valueClassName="h-4 leading-4"
+          valueClassName="h-4 leading-4 whitespace-nowrap"
         >
           {stats?.high}
         </Stat>
@@ -63,7 +78,7 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
           label="24h Low"
           data={data}
           skeleton="w-20"
-          valueClassName="h-4 leading-4"
+          valueClassName="h-4 leading-4 whitespace-nowrap"
         >
           {stats?.low}
         </Stat>
@@ -72,7 +87,7 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
           data={data}
           skeleton="w-20"
           className="col-span-2 flex items-center justify-between gap-1"
-          valueClassName="h-4 leading-4"
+          valueClassName="h-4 leading-4 whitespace-nowrap"
         >
           {stats?.volume} <QuoteAsset />
         </Stat>
@@ -81,7 +96,10 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
   );
 }
 
-/** A Tracked Coin's branded logo, sized by `className`. */
+/**
+ * A Tracked Coin's branded logo, sized by `className`. It is decorative:
+ * the coin's name is always beside it.
+ */
 export function CoinLogo({
   coin,
   className,
@@ -91,8 +109,8 @@ export function CoinLogo({
 }) {
   return (
     <span
-      role="img"
-      aria-label={`${coin.name} logo`}
+      aria-hidden
+      data-testid="coin-logo"
       className={`shrink-0 [&>svg]:size-full ${className}`}
       // Trusted markup from @web3icons/core, bundled at build time.
       dangerouslySetInnerHTML={{ __html: coin.logo }}

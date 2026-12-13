@@ -2,7 +2,7 @@ import type { GridQuery } from "@/dashboard/dashboard-model";
 import { naturalDirection } from "@/dashboard/grid-query-url";
 
 const SORT_OPTIONS: { value: GridQuery["sort"]; label: string }[] = [
-  { value: "default", label: "Default order" },
+  { value: "default", label: "Default Order" },
   { value: "change", label: "24h Change" },
   { value: "name", label: "Name" },
   { value: "volume", label: "24h Volume" },
@@ -27,8 +27,9 @@ function sortedBy(query: GridQuery, sort: GridQuery["sort"]): GridQuery {
     : { search: query.search, sort, direction: naturalDirection(sort) };
 }
 
+/** 40px tall, 44px under a coarse pointer so each is an easy tap. */
 const controlClassName =
-  "h-10 rounded-lg border border-border bg-surface text-base focus-visible:border-muted focus-visible:ring-2 focus-visible:ring-muted/30 focus-visible:outline-none sm:text-sm";
+  "h-10 pointer-coarse:h-11 rounded-lg border border-border bg-surface text-base focus-visible:border-muted focus-visible:ring-2 focus-visible:ring-muted/30 focus-visible:outline-none sm:text-sm";
 
 /**
  * The controls for the grid, set between the Featured Card and the grid so
@@ -121,7 +122,7 @@ function DirectionToggle({
           direction: query.direction === "asc" ? "desc" : "asc",
         });
       }}
-      className={`${controlClassName} inline-flex w-32 shrink-0 items-center gap-2 px-3 text-left enabled:hover:border-muted disabled:text-muted`}
+      className={`${controlClassName} inline-flex w-32 shrink-0 items-center gap-2 px-3 text-left enabled:hover:border-muted enabled:active:bg-surface-raised disabled:text-muted`}
     >
       <svg
         aria-hidden
