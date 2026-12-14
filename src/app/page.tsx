@@ -11,7 +11,14 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <DashboardLayout connection={{ status: "connecting", dimmed: true }}>
+        <DashboardLayout
+          connection={{
+            status: "connecting",
+            dimmed: true,
+            stillConnecting: false,
+          }}
+          pricesAsOf={null}
+        >
           <CoinGrid
             grid={{
               cards: trackedCoins.map((coin) => ({

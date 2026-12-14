@@ -271,6 +271,31 @@ describe("a new evaluation", () => {
     expect(gridTickers(model)).toEqual(defaultOrder);
   });
 
+  test("on a red day says when the market was checked", () => {
+    const { model } = newDashboard(solFeatured);
+
+    model.evaluate({
+      featured: null,
+      evaluatedAt: halfAnHourLater,
+      stats: {},
+      candles: null,
+    });
+
+    expect(model.view().evaluatedAt).toBe(halfAnHourLater);
+  });
+
+  test("until the live stream delivers, the prices date from the evaluation", () => {
+    const { model } = newDashboard(solFeatured);
+
+    expect(model.view().pricesAsOf).toBe(EVALUATED_AT);
+  });
+
+  test("with no evaluation there is no check to tell of", () => {
+    const { model } = newDashboard(null);
+
+    expect(model.view().evaluatedAt).toBeNull();
+  });
+
   test("seeds only Coin Cards the live stream has not filled yet", () => {
     const { model } = newDashboard(solFeatured);
     model.receive(solStats({ c: "150.02000000", P: "9.104" }));

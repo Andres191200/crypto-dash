@@ -33,6 +33,11 @@ const DISCONNECTED_AFTER_ATTEMPTS = 5;
  * even if it is still open.
  */
 const STALLED_AFTER_MS = 10_000;
+/**
+ * A first connection still not open this long is slow, and the page says
+ * so rather than leave the visitor on a bare "Connecting".
+ */
+const STILL_CONNECTING_AFTER_MS = 5_000;
 
 /**
  * The Connection Status machine: which socket to hold, whether the feed is
@@ -41,6 +46,8 @@ const STALLED_AFTER_MS = 10_000;
  */
 export type Connection = {
   status(): ConnectionStatus;
+  /** Whether the first connection has been Connecting for too long. */
+  stillConnecting(): boolean;
   socket(): SocketRequest;
   /** The socket delivered a message, of any kind: it is not stalled. */
   heard(): void;
@@ -78,6 +85,8 @@ export function createConnection(clock: Clock): Connection {
    * delivered a message. Silence for too long means the feed has stalled.
    */
   let lastHeardAt = clock.now();
+  /** Whether the first connection has been slow to open. */
+  let slow = false;
 
   /**
    * The socket closed, failed or stalled: let it go and schedule the next
@@ -125,6 +134,7 @@ export function createConnection(clock: Clock): Connection {
 
   return {
     status: () => status,
+    stillConnecting: () => status === "connecting" && slow,
     socket: () => socket,
     heard() {
       lastHeardAt = clock.now();
@@ -157,6 +167,14 @@ export function createConnection(clock: Clock): Connection {
         reconnect(now);
         changed = true;
       }
+      if (
+        status === "connecting" &&
+        !slow &&
+        now >= droppedAt + STILL_CONNECTING_AFTER_MS
+      ) {
+        slow = true;
+        changed = true;
+      }
       if (stillTrying() && now >= droppedAt + DISCONNECTED_AFTER_MS) {
         status = "disconnected";
         changed = true;
@@ -168,6 +186,9 @@ export function createConnection(clock: Clock): Connection {
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         stillTrying() ? droppedAt + DISCONNECTED_AFTER_MS : null,
+        status === "connecting" && !slow
+          ? droppedAt + STILL_CONNECTING_AFTER_MS
+          : null,
       ].filter((at) => at !== null);
       return due.length > 0 ? Math.min(...due) : null;
     },

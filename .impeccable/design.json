@@ -324,7 +324,7 @@
       },
       {
         "name": "The Dim Is The Truth Rule",
-        "body": "When the feed is not Live, the content area drops to 50% opacity (75% while first Connecting). Staleness is expressed through opacity, never by recoloring values.",
+        "body": "When the feed is not Live, the content area drops to 60% opacity (75% while first Connecting), which keeps the dimmed values above 4.5:1. Staleness is expressed through opacity, never by recoloring values.",
         "section": "colors"
       },
       {
@@ -364,7 +364,7 @@
       "Do follow prices and volumes with a 0.75rem Fog Gray \"USDT\".",
       "Do sign every 24h Change and color it Signal Mint (up), Signal Coral (down) or Fog Gray (flat).",
       "Do draw absent content (an empty result, a chart that is loading or unavailable, a crashed section) as a dashed Hairline Steel outline with Fog Gray text.",
-      "Do dim the content area with opacity alone when the feed is not Live: 50%, or 75% while first Connecting.",
+      "Do dim the content area with opacity alone when the feed is not Live: 60%, or 75% while first Connecting.",
       "Do keep radii concentric and growing with the container: 6px inside 8px, 12px for cards, 16px for the Featured Card, and pills for status.",
       "Do keep motion to the two curves, and replace movement with a crossfade under reduced motion."
     ],

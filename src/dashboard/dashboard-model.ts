@@ -102,7 +102,22 @@ export type DashboardView = {
     /** Why the grid is empty, e.g. "SOL is featured above"; else `null`. */
     emptyMessage: string | null;
   };
-  connection: { status: ConnectionStatus; dimmed: boolean };
+  /**
+   * When the latest evaluation ran, epoch ms, e.g. to say when a red day
+   * was checked; `null` when there is none.
+   */
+  evaluatedAt: number | null;
+  /**
+   * When the prices shown were current, epoch ms: the last live 24h stats,
+   * else the evaluation's; `null` before any data.
+   */
+  pricesAsOf: number | null;
+  connection: {
+    status: ConnectionStatus;
+    dimmed: boolean;
+    /** Whether the first connection has been Connecting for too long. */
+    stillConnecting: boolean;
+  };
   /**
    * The market stream socket the transport should hold: while it is
    * `null`, none, until the next reconnect is due; a new `attempt` means
@@ -228,6 +243,8 @@ export function createDashboardModel({
   const statsStreams = coins.map((coin) => statsStream(coin.symbol));
   /** The latest 24h stats from the live @ticker stream, by Symbol. */
   const liveStats = new Map<CoinSymbol, Stats24h>();
+  /** When the live @ticker stream last delivered 24h stats. */
+  let liveStatsAt: number | null = null;
   /** The latest evaluation; its 24h stats snapshot stands in for live data. */
   let latest = evaluation;
   let waitedTooLong = false;
@@ -286,7 +303,13 @@ export function createDashboardModel({
         cards,
         emptyMessage: emptyGridMessage(cards.length, featured, query),
       },
-      connection: { status, dimmed: status !== "live" },
+      evaluatedAt: latest?.evaluatedAt ?? null,
+      pricesAsOf: liveStatsAt ?? latest?.evaluatedAt ?? null,
+      connection: {
+        status,
+        dimmed: status !== "live",
+        stillConnecting: connection.stillConnecting(),
+      },
       socket: connection.socket(),
       streams: [
         ...statsStreams,
@@ -308,6 +331,7 @@ export function createDashboardModel({
           return;
         case "stats24h":
           liveStats.set(message.symbol, message.stats);
+          liveStatsAt = clock.now();
           grid.noticeData();
           changed();
           return;

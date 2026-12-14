@@ -6,7 +6,6 @@ import {
   CoinLogo,
   QuoteAsset,
   Stat,
-  StatValue,
 } from "@/components/coin-card";
 import { LocalTime } from "@/components/local-time";
 import type {
@@ -53,21 +52,12 @@ export function FeaturedCard({
             nameClassName="text-2xl font-semibold tracking-tight"
             tickerClassName="font-mono text-sm text-muted"
           />
-          {/* Why it is featured, and as of when, read as one line. */}
+          {/* Why it is featured, and as of when, read as one line; the
+              24h Change itself is in the stats below. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <p className="flex items-center gap-2 text-sm font-medium tabular-nums">
-              <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase">
-                Featured
-              </span>
-              <span
-                data-testid="featured-change"
-                className={`h-5 leading-5 ${change}`}
-              >
-                <StatValue data={data} skeleton="w-14">
-                  {stats?.change}
-                </StatValue>
-              </span>
-            </p>
+            <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase">
+              Featured
+            </span>
             <p className="text-xs text-muted tabular-nums">
               Biggest 24h gain as of <LocalTime epochMs={featuredSince} />
             </p>
@@ -145,6 +135,25 @@ export function FeaturedCard({
           <ChartPlaceholder state={chart.state} onRetry={onRetryChart} />
         )}
       </div>
+    </section>
+  );
+}
+
+/**
+ * The Featured Card's place on a red day: no Tracked Coin is up over 24h,
+ * so none is featured, and the page says so, and as of when, rather than
+ * leave a gap that reads as a fault. Drawn as absent: a dashed outline.
+ */
+export function NoFeaturedCoin({ evaluatedAt }: { evaluatedAt: number }) {
+  return (
+    <section
+      aria-label="Featured Coin"
+      className="flex flex-col items-center gap-1 rounded-xl border border-dashed border-border px-4 py-10 text-center text-sm text-muted"
+    >
+      <p>No coin is up over 24h, so none is featured.</p>
+      <p className="text-xs tabular-nums">
+        As of <LocalTime epochMs={evaluatedAt} />
+      </p>
     </section>
   );
 }

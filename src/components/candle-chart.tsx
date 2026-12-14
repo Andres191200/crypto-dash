@@ -85,6 +85,9 @@ export function CandleChart({
         // before it; pinning the edge also keeps the first time label
         // inside the axis rather than clipped.
         fixLeftEdge: true,
+        // Room after the live Candle, so a time label that falls on it is
+        // drawn whole rather than clipped by the price scale.
+        rightOffsetPixels: 24,
       },
       // The chart's times are UTC; show them in the visitor's time zone.
       localization: { timeFormatter: crosshairTime },

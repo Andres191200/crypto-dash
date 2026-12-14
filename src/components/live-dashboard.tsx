@@ -2,7 +2,7 @@
 
 import { CoinGrid } from "@/components/coin-grid";
 import { DashboardLayout } from "@/components/dashboard-layout";
-import { FeaturedCard } from "@/components/featured-card";
+import { FeaturedCard, NoFeaturedCoin } from "@/components/featured-card";
 import { evaluateWithSwap } from "@/components/featured-swap";
 import { GridToolbar } from "@/components/grid-toolbar";
 import { ReconnectingToast } from "@/components/reconnecting-toast";
@@ -41,9 +41,12 @@ export function LiveDashboard({
   useEvaluationRefresh();
   return (
     <>
-      <DashboardLayout connection={view.connection}>
+      <DashboardLayout
+        connection={view.connection}
+        pricesAsOf={view.pricesAsOf}
+      >
         <div className="flex flex-col gap-6">
-          {view.featured && (
+          {view.featured ? (
             // A new Featured Coin gets a fresh Featured Card, even after a
             // crash.
             <SectionBoundary
@@ -58,6 +61,12 @@ export function LiveDashboard({
                 onRetryChart={retryCandleHistory}
               />
             </SectionBoundary>
+          ) : (
+            // A red day: no coin is up, so none is featured, and the page
+            // says so rather than open on the toolbar.
+            view.evaluatedAt !== null && (
+              <NoFeaturedCoin evaluatedAt={view.evaluatedAt} />
+            )
           )}
           {/* The toolbar sits with the grid it applies to. */}
           <SectionBoundary section="Coin Card grid" faultSwitch={faultSwitch}>

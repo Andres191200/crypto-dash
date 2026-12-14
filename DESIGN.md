@@ -188,7 +188,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 
 **The Sign Travels With The Color Rule.** A 24h Change is always signed (+2.41%, −1.08%), so direction never depends on color alone.
 
-**The Dim Is The Truth Rule.** When the feed is not Live, the content area drops to 50% opacity (75% while first Connecting). Staleness is expressed through opacity, never by recoloring values.
+**The Dim Is The Truth Rule.** When the feed is not Live, the content area drops to 60% opacity (75% while first Connecting), which keeps the dimmed values above 4.5:1. Staleness is expressed through opacity, never by recoloring values.
 
 ## Typography
 
@@ -204,7 +204,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 - **Title** (500, 1.25rem, line height 1.75rem, tabular): a Coin Card's price.
 - **Wordmark** (600, 1.125rem, −0.025em): "crypto-dash" in the header.
 - **Body** (400–500, 0.875rem, line height 1.25rem, tabular): stat values, control text, notices. A Coin Card's name uses the same family at 1rem/500.
-- **Label** (400, 0.75rem, Fog Gray): stat labels ("24h High"), the USDT unit, "Biggest 24h gain as of", the Disconnected note. In 500 weight it is used for the Connection Status badge and the interval segments.
+- **Label** (400, 0.75rem, Fog Gray): stat labels ("24h High"), the USDT unit, "Biggest 24h gain as of", the connection notes. In 500 weight it is used for the Connection Status badge and the interval segments.
 - **Label Strong** (600, 0.75rem, 0.025em, uppercase): only the "Featured" badge.
 - **Ticker** (Geist Mono 400, 0.75rem in a Coin Card and 0.875rem in the Featured Card, Fog Gray): coin tickers, set after the name.
 
@@ -235,7 +235,7 @@ The system is flat by default. Depth comes from tone, not shadow: Midnight Ink i
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces that sit in the page have no shadow. A shadow is reserved for things that float above the page.
 
-**The Dashed Means Absent Rule.** A dashed Hairline Steel outline with no fill marks a place where something should be and isn't: the empty grid ("No coins match"), the chart loading or unavailable, and a crashed section's notice. A solid border always means real content.
+**The Dashed Means Absent Rule.** A dashed Hairline Steel outline with no fill marks a place where something should be and isn't: the empty grid ("No coins match"), the Featured Card's place on a red day ("No coin is up over 24h, so none is featured." with "As of HH:MM"), the chart loading or unavailable, and a crashed section's notice. A solid border always means real content.
 
 ## Shapes
 
@@ -251,12 +251,12 @@ Precise, not decorative: a button is a panel with a border, and its states only 
 - **Direction toggle:** the toolbar's sort-direction button uses the control style, with a fixed 128px width, a 16px arrow icon and a label such as "High to low". Hover shifts its border to Fog Gray. It is disabled (Fog Gray text) for the Default Order.
 
 ### Chips
-- **Featured badge:** a Lifted Slate pill with the Label Strong style, uppercase "FEATURED", followed by the coin's 24h Change in its direction color.
-- **Connection Status badge:** a pill with a 6px dot in the current text color and a 0.75rem/500 label. Live uses Signal Mint text on a 10% fill with a 30% border. Disconnected uses the same treatment in Signal Coral. Connecting and Reconnecting are neutral: Graphite Panel with Fog Gray text. Colors ease over 200ms, and the label swaps instantly so it is never unreadable. While Disconnected, a Fog Gray Label line under the header row (right-aligned from 640px) reads "Prices may be out of date. Retrying every 30 seconds."
+- **Featured badge:** a Lifted Slate pill with the Label Strong style, uppercase "FEATURED", followed by "Biggest 24h gain as of HH:MM". The 24h Change itself appears once, in the stats.
+- **Connection Status badge:** a pill with a 6px dot in the current text color and a 0.75rem/500 label. Live uses Signal Mint text on a 10% fill with a 30% border. Disconnected uses the same treatment in Signal Coral. Connecting and Reconnecting are neutral: Graphite Panel with Fog Gray text. Colors ease over 200ms, and the label swaps instantly so it is never unreadable. A Fog Gray Label line under the header row (right-aligned from 640px) says what the badge alone cannot. While Disconnected: "Can’t reach the live feed. Showing prices from HH:MM. Retrying every 30 seconds." After 5s of first Connecting: "Still connecting to the live feed. Showing prices from HH:MM." The time is when the prices shown were current: the last live update, else the evaluation.
 
 ### Cards / Containers
 - **Coin Card:** a 12px radius, Graphite Panel, a 1px Hairline Steel border and 16px padding, at full height in its grid cell. The header row has a 32px logo, the name (1rem/500, truncated) and the ticker pushed to the right. Below it is a stat list: price (Title) and 24h Change on the first row, then High/Low, then Volume with its value on the right.
-- **Featured Card:** a 16px radius, the same panel and border, and 24px padding (20px under 640px). From top to bottom: an identity lockup (a 48px logo beside two lines: the Headline name and mono ticker, then the Featured badge, its change and "Biggest 24h gain as of HH:MM"); next the stats, led by the Display price; then the interval selector; then the chart. From 1024px up the stats run in one row on the price's baseline, with 64px after the price and 40px between the rest. From 1280px up the interval selector joins the end of that row, right above the chart, which takes the height saved.
+- **Featured Card:** a 16px radius, the same panel and border, and 24px padding (20px under 640px). From top to bottom: an identity lockup (a 48px logo beside two lines: the Headline name and mono ticker, then the Featured badge and "Biggest 24h gain as of HH:MM"); next the stats, led by the Display price; then the interval selector; then the chart. From 1024px up the stats run in one row on the price's baseline, with 64px after the price and 40px between the rest. From 1280px up the interval selector joins the end of that row, right above the chart, which takes the height saved.
 - **Shadow Strategy:** none (see Elevation & Depth).
 - **Loading:** stat slots show Lifted Slate skeleton bars that breathe between 100% and 40% opacity (1s, alternating) and hold still under reduced motion. A stat that is known to be missing shows a Fog Gray "—" instead, so it never looks like it is still loading.
 
@@ -272,7 +272,7 @@ There is no navigation. The header carries only the wordmark and the Connection 
 A segmented control made of real radio inputs: an 8px-radius Graphite Panel track with a border and 2px of padding, holding 5m / 15m / 30m / 1h segments in tabular 0.75rem/500. Unselected segments are Fog Gray, and hover or a press turns them Paper White. Under a coarse pointer each segment grows to a 44px tap target with 0.875rem text. The selected segment gets a Lifted Slate fill and Paper White text. Keyboard focus shows a solid 2px Fog Gray ring, which fills the track's 2px padding exactly.
 
 ### Candle Chart (signature)
-TradingView Lightweight Charts on a transparent background inside the Featured Card. Axis text is Fog Gray in Geist, grid lines and scale borders are Hairline Steel, and candles and wicks are Signal Mint or Signal Coral. Tick marks read HH:MM and "11 Dec", 24-hour. The canvas cannot read CSS variables, so its colors are duplicated as hex values that must match the theme. TradingView's attribution logo stays on the chart. A vertical swipe or mouse wheel over the chart scrolls the page, never the chart, so it can't trap a phone visitor on the way to the grid; horizontal drag, horizontal wheel and pinch still explore the 24 hours. The left edge is pinned to the first Candle, so there is no empty past to scroll into and the first time label never clips.
+TradingView Lightweight Charts on a transparent background inside the Featured Card. Axis text is Fog Gray in Geist, grid lines and scale borders are Hairline Steel, and candles and wicks are Signal Mint or Signal Coral. Tick marks read HH:MM and "11 Dec", 24-hour. The canvas cannot read CSS variables, so its colors are duplicated as hex values that must match the theme. TradingView's attribution logo stays on the chart. A vertical swipe or mouse wheel over the chart scrolls the page, never the chart, so it can't trap a phone visitor on the way to the grid; horizontal drag, horizontal wheel and pinch still explore the 24 hours. The left edge is pinned to the first Candle, so there is no empty past to scroll into and the first time label never clips; 24px of room after the live Candle keeps the last time label whole.
 
 ### Reconnecting Toast
 A 13rem Lifted Slate pill at the bottom center, with a Hairline Steel border, Paper White "Reconnecting…" text and Sonner's spinner. It is persistent and cannot be dismissed while reconnecting. It enters and exits over 400ms. Under reduced motion it only fades.
@@ -291,7 +291,7 @@ The system uses two curves: a strong ease-out (cubic-bezier(0.23, 1, 0.32, 1)) f
 - **Do** follow prices and volumes with a 0.75rem Fog Gray "USDT".
 - **Do** sign every 24h Change and color it Signal Mint (up), Signal Coral (down) or Fog Gray (flat).
 - **Do** draw absent content (an empty result, a chart that is loading or unavailable, a crashed section) as a dashed Hairline Steel outline with Fog Gray text.
-- **Do** dim the content area with opacity alone when the feed is not Live: 50%, or 75% while first Connecting.
+- **Do** dim the content area with opacity alone when the feed is not Live: 60%, or 75% while first Connecting.
 - **Do** keep radii concentric and growing with the container: 6px inside 8px, 12px for cards, 16px for the Featured Card, and pills for status.
 - **Do** keep motion to the two curves, and replace movement with a crossfade under reduced motion.
 
