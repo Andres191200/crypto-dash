@@ -34,7 +34,8 @@ test("shows a Coin Card for each of the 16 Tracked Coins in Default Order", asyn
   ]);
 
   const bitcoin = coinCards.first();
-  await expect(bitcoin.getByRole("img", { name: "Bitcoin logo" })).toBeVisible();
+  // The logo is decorative: the coin's name sits beside it.
+  await expect(bitcoin.getByTestId("coin-logo").locator("svg")).toBeVisible();
   for (const stat of ["Price", "24h Change", "24h High", "24h Low", "24h Volume"]) {
     await expect(bitcoin.getByText(stat, { exact: true })).toBeVisible();
   }

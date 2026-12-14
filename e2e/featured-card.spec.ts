@@ -55,7 +55,7 @@ test("the first paint shows the Featured Card for the top positive coin, with it
   expect(fakeBinance.tickerRequests.toSorted()).toEqual(ALL_SYMBOLS.toSorted());
 });
 
-test("the Featured Card shows the Featured badge, its 24h Change, Featured since and the live stats", async ({
+test("the Featured Card shows the Featured badge, its 24h Change, when it was the biggest 24h gain and the live stats", async ({
   browser,
   fakeBinance,
 }) => {
@@ -69,9 +69,8 @@ test("the Featured Card shows the Featured badge, its 24h Change, Featured since
 
   const featured = featuredCard(page);
   await expect(featured.getByText("Featured", { exact: true })).toBeVisible();
-  await expect(featured.getByTestId("featured-change")).toHaveText("+7.81%");
 
-  // "Featured since" is the evaluation time in the visitor's time zone.
+  // "Biggest 24h gain as of" is the evaluation time in the visitor's time zone.
   const tokyoTime = (ms: number) =>
     new Intl.DateTimeFormat("en-GB", {
       hour: "2-digit",
@@ -79,8 +78,10 @@ test("the Featured Card shows the Featured badge, its 24h Change, Featured since
       hourCycle: "h23",
       timeZone: "Asia/Tokyo",
     }).format(ms);
-  await expect(featured.getByText(/^Featured since/)).toHaveText(
-    new RegExp(`^Featured since (${tokyoTime(before)}|${tokyoTime(after)})$`),
+  await expect(featured.getByText(/^Biggest 24h gain as of/)).toHaveText(
+    new RegExp(
+      `^Biggest 24h gain as of (${tokyoTime(before)}|${tokyoTime(after)})$`,
+    ),
   );
 
   await expect(stat(featured, "Price")).toHaveText("142.37 USDT");
@@ -98,14 +99,14 @@ test("the Featured Card shows the Featured badge, its 24h Change, Featured since
     P: "-2.513",
   });
   await expect(stat(featured, "Price")).toHaveText("128.80 USDT");
-  await expect(featured.getByTestId("featured-change")).toHaveText("-2.51%");
+  await expect(stat(featured, "24h Change")).toHaveText("-2.51%");
   await expect(featured.getByRole("heading", { level: 2 })).toHaveText(
     "Solana SOL",
   );
   await context.close();
 });
 
-test("a red day renders no Featured Card and all 16 Coin Cards", async ({
+test("a red day renders no Featured Card, says why, and shows all 16 Coin Cards", async ({
   page,
   fakeBinance,
 }) => {
@@ -120,6 +121,12 @@ test("a red day renders no Featured Card and all 16 Coin Cards", async ({
     "-1.50%",
   );
   await expect(featuredCard(page)).toHaveCount(0);
+  // The Featured Card's place says why it is empty, rather than vanish.
+  await expect(
+    page
+      .getByRole("region", { name: "Featured Coin" })
+      .getByText("No coin is up over 24h, so none is featured."),
+  ).toBeVisible();
 });
 
 test("the evaluation is shared: a reload is served from the server's cache", async ({

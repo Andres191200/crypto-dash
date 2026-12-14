@@ -17,6 +17,13 @@ import { trackedCoins } from "@/tracked-coins";
 
 const systemClock: Clock = { now: () => Date.now() };
 
+/**
+ * How long a Candle history may take to arrive from our server before the
+ * chart gives up on it and shows it unavailable, rather than loading for
+ * ever.
+ */
+const CANDLE_HISTORY_TIMEOUT_MS = 15_000;
+
 /** How a new evaluation reaches the model. */
 export type ApplyEvaluation = (
   model: DashboardModel,
@@ -37,7 +44,11 @@ function logUnreadable(raw: string, reason: string) {
  * the Candle histories it asks our server for, the passage of time and the
  * visitor's query and Candle interval, and re-renders whenever its view
  * changes. A re-requested evaluation is handed over with `applyEvaluation`,
- * so the UI can animate the change; by default it applies at once.
+ * so the UI can animate the change; by default it applies at once. When the
+ * browser comes back online, a pending reconnect happens at once.
+ *
+ * Returns the view, and `retryCandleHistory` for a chart that could not be
+ * loaded.
  */
 export function useLiveDashboard(
   binanceWsUrl: string,
@@ -45,7 +56,7 @@ export function useLiveDashboard(
   query: GridQuery,
   candleInterval: CandleInterval,
   applyEvaluation: ApplyEvaluation = evaluateAtOnce,
-): DashboardView {
+): { view: DashboardView; retryCandleHistory: () => void } {
   const [model] = useState(() =>
     createDashboardModel({
       coins: trackedCoins,
@@ -138,6 +149,12 @@ export function useLiveDashboard(
     };
   }, [model, binanceWsUrl]);
 
+  // Back online: no need to wait out the backoff, up to 30 s.
+  useEffect(() => {
+    window.addEventListener("online", model.reconnectNow);
+    return () => window.removeEventListener("online", model.reconnectNow);
+  }, [model]);
+
   // Tick the model whenever it says its view is next due to change.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -162,12 +179,14 @@ export function useLiveDashboard(
     };
   }, [model]);
 
-  return useSyncExternalStore(model.subscribe, model.view, model.view);
+  const view = useSyncExternalStore(model.subscribe, model.view, model.view);
+  return { view, retryCandleHistory: model.retryCandleHistory };
 }
 
 /**
  * A Candle history from our server, which caches it per coin and interval;
- * the browser never asks Binance for one. Rejects when it is unavailable.
+ * the browser never asks Binance for one. Rejects when it is unavailable or
+ * takes too long.
  */
 async function fetchCandleHistory(
   { coin, interval }: CandleHistoryRequest,
@@ -175,13 +194,18 @@ async function fetchCandleHistory(
 ): Promise<Candle[]> {
   const response = await fetch(
     `/api/candles?coin=${coin}&interval=${interval}`,
-    { signal },
+    {
+      signal: AbortSignal.any([
+        signal,
+        AbortSignal.timeout(CANDLE_HISTORY_TIMEOUT_MS),
+      ]),
+    },
   );
   if (!response.ok) {
     throw new Error(`The Candle history failed: ${response.status}`);
   }
   const candles: unknown = await response.json();
-  if (!Array.isArray(candles)) {
+  if (!Array.isArray(candles) || candles.length === 0) {
     throw new Error("The Candle history is not a list of Candles");
   }
   return candles as Candle[];

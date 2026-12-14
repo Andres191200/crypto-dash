@@ -44,7 +44,14 @@ function formatChange(
  * change width as its trailing digits tick.
  */
 export function formatPrice(price: number): string {
-  const decimals = priceDecimals(price);
+  return formatPriceWith(price, priceDecimals(price));
+}
+
+/**
+ * A price in USDT with a set number of decimals, e.g. every label of one
+ * chart's price scale, which share the decimals of the coin's price.
+ */
+export function formatPriceWith(price: number, decimals: number): string {
   return new Intl.NumberFormat("en-US", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,

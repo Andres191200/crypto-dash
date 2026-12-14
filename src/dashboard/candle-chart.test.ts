@@ -458,3 +458,45 @@ describe("the market streams", () => {
     ]);
   });
 });
+
+describe("retrying an unavailable chart", () => {
+  test("asks our server for the Candle history and shows the chart loading", () => {
+    const model = newDashboard({ ...solFeatured, candles: null });
+
+    model.retryCandleHistory();
+
+    expect(model.view().featured?.chart).toEqual({ state: "loading" });
+    expect(model.view().candleHistoryRequest).toEqual({
+      coin: "SOL",
+      interval: "15m",
+    });
+  });
+
+  test("shows the chart once the Candle history arrives", () => {
+    const model = newDashboard({ ...solFeatured, candles: null });
+    model.retryCandleHistory();
+
+    model.candleHistoryLoaded({ coin: "SOL", interval: "15m" }, history(142));
+
+    expect(candles(model)).toEqual(history(142));
+    expect(model.view().candleHistoryRequest).toBeNull();
+  });
+
+  test("that fails again leaves the chart unavailable", () => {
+    const model = newDashboard({ ...solFeatured, candles: null });
+    model.retryCandleHistory();
+
+    model.candleHistoryLoaded({ coin: "SOL", interval: "15m" }, null);
+
+    expect(model.view().featured?.chart).toEqual({ state: "unavailable" });
+  });
+
+  test("does nothing while the chart is shown", () => {
+    const model = newDashboard(solFeatured);
+    const before = model.view();
+
+    model.retryCandleHistory();
+
+    expect(model.view()).toBe(before);
+  });
+});

@@ -91,11 +91,12 @@ describe("Connection Status", () => {
     expect(model.view().connection).toEqual({
       status: "connecting",
       dimmed: true,
+      stillConnecting: false,
     });
 
     model.socketOpened();
 
-    expect(model.view().connection).toEqual({ status: "live", dimmed: false });
+    expect(model.view().connection).toEqual({ status: "live", dimmed: false, stillConnecting: false });
   });
 
   test("a first socket that fails to open is still Connecting, not Reconnecting, and is retried after 1 s", () => {
@@ -118,7 +119,7 @@ describe("Connection Status", () => {
       pass(1_000);
     }
 
-    expect(model.view().connection).toEqual({ status: "live", dimmed: false });
+    expect(model.view().connection).toEqual({ status: "live", dimmed: false, stillConnecting: false });
   });
 
   test("a close moves the status to Reconnecting, dims card data and lets the socket go", () => {
@@ -131,6 +132,7 @@ describe("Connection Status", () => {
     expect(model.view().connection).toEqual({
       status: "reconnecting",
       dimmed: true,
+      stillConnecting: false,
     });
     expect(model.view().socket).toBeNull();
   });
@@ -164,6 +166,7 @@ describe("Connection Status", () => {
     expect(model.view().connection).toEqual({
       status: "disconnected",
       dimmed: true,
+      stillConnecting: false,
     });
   });
 
@@ -196,7 +199,7 @@ describe("Connection Status", () => {
     model.socketOpened();
 
     expect(waits).toEqual([30_000, 30_000]);
-    expect(model.view().connection).toEqual({ status: "live", dimmed: false });
+    expect(model.view().connection).toEqual({ status: "live", dimmed: false, stillConnecting: false });
   });
 
   test("after recovering, the next drop backs off from 1 s again", () => {
@@ -255,5 +258,84 @@ describe("Connection Status", () => {
 
     expect(status(model)).toBe("connecting");
     expect(model.view().socket).toBeNull();
+  });
+
+  test("while a reconnect is pending, reconnecting now asks for a fresh socket at once", () => {
+    const { model, failUntilDisconnected } = newDashboard();
+    model.socketOpened();
+    model.socketClosed();
+    failUntilDisconnected();
+    expect(model.view().socket).toBeNull();
+
+    model.reconnectNow();
+
+    expect(model.view().socket).not.toBeNull();
+    model.socketOpened();
+    expect(status(model)).toBe("live");
+  });
+
+  test("reconnecting now does nothing while a socket is held", () => {
+    const { model } = newDashboard();
+    model.socketOpened();
+    const before = model.view();
+
+    model.reconnectNow();
+
+    expect(model.view()).toBe(before);
+  });
+});
+
+describe("a slow first connection", () => {
+  test("after 5 s still Connecting, the page says it is still connecting, until the socket opens", () => {
+    const { model, pass } = newDashboard();
+
+    pass(4_999);
+    expect(model.view().connection.stillConnecting).toBe(false);
+
+    pass(1);
+    expect(model.view().connection).toEqual({
+      status: "connecting",
+      dimmed: true,
+      stillConnecting: true,
+    });
+
+    model.socketOpened();
+    expect(model.view().connection.stillConnecting).toBe(false);
+  });
+
+  test("a drop after being Live is Reconnecting, never still connecting", () => {
+    const { model, pass } = newDashboard();
+    model.socketOpened();
+    model.socketClosed();
+
+    pass(10_000);
+
+    expect(model.view().connection).toEqual({
+      status: "reconnecting",
+      dimmed: true,
+      stillConnecting: false,
+    });
+  });
+});
+
+describe("how old the prices are", () => {
+  test("before any data there are no prices to date", () => {
+    const { model } = newDashboard();
+
+    expect(model.view().pricesAsOf).toBeNull();
+  });
+
+  test("the prices date from the last live ticker, which a drop keeps", () => {
+    const { model, pass, clock } = newDashboard();
+    model.socketOpened();
+    model.receive(btcTicker);
+    const lastTicker = clock.now();
+
+    pass(1_000);
+    model.socketClosed();
+    pass(40_000);
+
+    expect(status(model)).toBe("disconnected");
+    expect(model.view().pricesAsOf).toBe(lastTicker);
   });
 });

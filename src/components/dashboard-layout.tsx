@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 import { ConnectionBadge } from "@/components/connection-badge";
+import { LocalTime } from "@/components/local-time";
 import type { DashboardView } from "@/dashboard/dashboard-model";
 
 /**
- * The page frame: a header with the title and the Connection Status badge,
- * and the cards. Whenever the status is not Live the cards' data is dimmed,
+ * The page frame: a header with the title, the Connection Status badge
+ * and, while the feed is Disconnected or slow to connect, a note saying so
+ * and how old the prices are, and the cards. Whenever the status is not Live the cards' data is dimmed,
  * so stale numbers never pass as live. While the page is first Connecting
  * the dim is lighter: the snapshot is honest about not being live yet, and
  * every load brightens gently to Live rather than flashing from half
@@ -12,17 +14,30 @@ import type { DashboardView } from "@/dashboard/dashboard-model";
  */
 export function DashboardLayout({
   connection,
+  pricesAsOf,
   children,
 }: {
   connection: DashboardView["connection"];
+  pricesAsOf: DashboardView["pricesAsOf"];
   children: ReactNode;
 }) {
+  const note = connectionNote(connection, pricesAsOf);
   return (
     <>
       <header className="border-b border-border">
-        <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-4 px-4 py-4 sm:px-6">
-          <h1 className="text-lg font-semibold tracking-tight">crypto-dash</h1>
-          <ConnectionBadge status={connection.status} />
+        <div className="mx-auto max-w-screen-2xl px-4 sm:px-6">
+          <div className="flex items-center justify-between gap-4 py-4">
+            <h1 className="text-lg font-semibold tracking-tight">crypto-dash</h1>
+            <ConnectionBadge status={connection.status} />
+          </div>
+          {/* Always rendered, so the note is announced when it appears. */}
+          <div role="status">
+            {note && (
+              <p className="-mt-1 pb-4 text-xs text-muted tabular-nums sm:text-right">
+                {note}
+              </p>
+            )}
+          </div>
         </div>
       </header>
       <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6">
@@ -40,5 +55,33 @@ export function DashboardLayout({
 
 function dim({ status, dimmed }: DashboardView["connection"]): string {
   if (!dimmed) return "";
-  return status === "connecting" ? "opacity-75" : "opacity-50";
+  // 60% keeps the dimmed values above 4.5:1 on their cards.
+  return status === "connecting" ? "opacity-75" : "opacity-60";
+}
+
+/**
+ * What the header says while the feed is not Live and the badge alone
+ * would leave the visitor guessing; `null` when the badge says enough.
+ */
+function connectionNote(
+  { status, stillConnecting }: DashboardView["connection"],
+  pricesAsOf: DashboardView["pricesAsOf"],
+): ReactNode {
+  const asOf = pricesAsOf !== null && (
+    <>
+      {" "}
+      Showing prices from <LocalTime epochMs={pricesAsOf} />.
+    </>
+  );
+  if (status === "disconnected") {
+    return (
+      <>
+        Can’t reach the live feed.{asOf} Retrying every 30 seconds.
+      </>
+    );
+  }
+  if (stillConnecting) {
+    return <>Still connecting to the live feed.{asOf}</>;
+  }
+  return null;
 }

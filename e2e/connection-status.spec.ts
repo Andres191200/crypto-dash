@@ -71,6 +71,10 @@ test("losing the Binance socket shows Reconnecting, then Disconnected with dimme
   await page.clock.runFor(30_000);
 
   await expect(badge).toHaveText("Disconnected");
+  const staleNote = page.getByText(
+    /^Can’t reach the live feed\. Showing prices from \d\d:\d\d\. Retrying every 30 seconds\.$/,
+  );
+  await expect(staleNote).toBeVisible();
   await expect(reconnecting).toBeHidden();
   await expect.poll(() => effectiveOpacity(solanaPrice)).toBeLessThan(1);
   // The last known numbers stay on screen, dimmed.
@@ -80,5 +84,6 @@ test("losing the Binance socket shows Reconnecting, then Disconnected with dimme
   await page.clock.runFor(30_000);
 
   await expect(badge).toHaveText("Live");
+  await expect(staleNote).toBeHidden();
   await expect.poll(() => effectiveOpacity(solanaPrice)).toBe(1);
 });

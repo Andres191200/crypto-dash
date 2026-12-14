@@ -1,4 +1,5 @@
 import {
+  CANDLE_INTERVAL_NAMES,
   CANDLE_INTERVALS,
   type CandleInterval,
 } from "@/dashboard/dashboard-model";
@@ -21,7 +22,10 @@ export function CandleIntervalSelector({
         {CANDLE_INTERVALS.map((choice) => (
           <label
             key={choice}
-            className="cursor-pointer rounded-md px-3 py-1.5 text-muted select-none hover:text-foreground has-checked:bg-surface-raised has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-muted/40"
+            // Under a coarse pointer each segment grows to a 44px tap
+            // target; pressing it lights the label, as hover does for a
+            // mouse.
+            className="flex cursor-pointer items-center rounded-md px-3 py-1.5 text-muted select-none hover:text-foreground active:text-foreground pointer-coarse:h-11 pointer-coarse:px-4 pointer-coarse:text-sm has-checked:bg-surface-raised has-checked:text-foreground has-focus-visible:ring-2 has-focus-visible:ring-muted"
           >
             <input
               type="radio"
@@ -31,7 +35,8 @@ export function CandleIntervalSelector({
               onChange={() => onChange(choice)}
               className="sr-only"
             />
-            {choice}
+            <span aria-hidden>{choice}</span>
+            <span className="sr-only">{CANDLE_INTERVAL_NAMES[choice]}</span>
           </label>
         ))}
       </div>

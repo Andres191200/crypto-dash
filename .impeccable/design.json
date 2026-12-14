@@ -1,0 +1,381 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-11T22:31:33.123Z",
+  "title": "Design System: crypto-dash",
+  "extensions": {
+    "colorMeta": {
+      "signal-mint": {
+        "role": "primary",
+        "displayName": "Signal Mint",
+        "canonical": "oklch(77.9% 0.165 157.3)",
+        "tonalRamp": [
+          "#001005",
+          "#00310c",
+          "#005615",
+          "#007734",
+          "#009953",
+          "#02bc74",
+          "#7ddca5",
+          "#d9f7e4"
+        ]
+      },
+      "signal-coral": {
+        "role": "primary",
+        "displayName": "Signal Coral",
+        "canonical": "oklch(70.3% 0.190 18.5)",
+        "tonalRamp": [
+          "#1b0304",
+          "#4f000a",
+          "#890012",
+          "#af0631",
+          "#d63c4f",
+          "#fe626f",
+          "#ff9ea2",
+          "#ffe3e2"
+        ]
+      },
+      "midnight-ink": {
+        "role": "neutral",
+        "displayName": "Midnight Ink",
+        "canonical": "oklch(15.9% 0.011 268.0)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#222428",
+          "#3d4046",
+          "#5b5d64",
+          "#7a7d84",
+          "#9b9ea6",
+          "#c2c4c9",
+          "#edeef0"
+        ]
+      },
+      "graphite-panel": {
+        "role": "neutral",
+        "displayName": "Graphite Panel",
+        "canonical": "oklch(20.9% 0.019 266.1)",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#21242a",
+          "#3b404a",
+          "#595e69",
+          "#787d89",
+          "#999eab",
+          "#c0c4cd",
+          "#edeef2"
+        ]
+      },
+      "lifted-slate": {
+        "role": "neutral",
+        "displayName": "Lifted Slate",
+        "canonical": "oklch(24.8% 0.022 265.7)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#21242b",
+          "#3a404c",
+          "#585e6b",
+          "#777d8b",
+          "#989ead",
+          "#bfc4cf",
+          "#edeef2"
+        ]
+      },
+      "hairline-steel": {
+        "role": "neutral",
+        "displayName": "Hairline Steel",
+        "canonical": "oklch(29.3% 0.024 264.1)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#20242c",
+          "#39404d",
+          "#575e6b",
+          "#767d8c",
+          "#979fae",
+          "#bfc4cf",
+          "#eceef2"
+        ]
+      },
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(93.7% 0.007 268.5)",
+        "tonalRamp": [
+          "#0b0b0c",
+          "#232426",
+          "#3e4044",
+          "#5c5d62",
+          "#7b7d82",
+          "#9c9ea3",
+          "#c3c4c7",
+          "#eeeef0"
+        ]
+      },
+      "fog-gray": {
+        "role": "neutral",
+        "displayName": "Fog Gray",
+        "canonical": "oklch(66.2% 0.030 265.3)",
+        "tonalRamp": [
+          "#0a0b0e",
+          "#1f242e",
+          "#384050",
+          "#555e6f",
+          "#757d90",
+          "#959fb2",
+          "#bdc4d3",
+          "#eceef4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The Featured Card's price only."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The Featured Coin's name."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "A Coin Card's price."
+      },
+      "wordmark": {
+        "displayName": "Wordmark",
+        "purpose": "\"crypto-dash\" in the header."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Stat values, control text and notices."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Stat labels, the USDT unit, \"Featured since\"; 500 weight for badges and segments."
+      },
+      "label-strong": {
+        "displayName": "Label Strong",
+        "purpose": "The uppercase \"Featured\" badge only."
+      },
+      "ticker": {
+        "displayName": "Ticker",
+        "purpose": "Coin tickers, in Fog Gray, after the name."
+      }
+    },
+    "shadows": [
+      {
+        "name": "floating",
+        "value": "Sonner's default toast shadow",
+        "purpose": "Only for elements that float above the page (the Reconnecting toast). Nothing at rest has a shadow."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Elements entering and leaving."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "Elements moving on screen: grid glides and the Featured Card swap."
+      },
+      {
+        "name": "glide",
+        "value": "300ms ease-in-out",
+        "purpose": "View-transition group duration for re-sorts and swaps."
+      },
+      {
+        "name": "swap-out",
+        "value": "150ms ease-out, opacity to 0, scale to 0.97",
+        "purpose": "A card leaving in a swap."
+      },
+      {
+        "name": "swap-in",
+        "value": "200ms ease-out, 100ms delay, from opacity 0 and scale 0.97",
+        "purpose": "A card entering once its neighbours have started making room."
+      },
+      {
+        "name": "state",
+        "value": "200ms ease",
+        "purpose": "Connection Status colours and the not-Live dim; opacity or colour only."
+      },
+      {
+        "name": "skeleton",
+        "value": "1s linear infinite alternate, opacity to 0.4",
+        "purpose": "A loading slot breathes; still under reduced motion."
+      },
+      {
+        "name": "toast",
+        "value": "400ms ease",
+        "purpose": "Sonner's enter and exit; fade only under reduced motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "container",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Coin Card",
+      "kind": "card",
+      "refersTo": "coin-card",
+      "description": "The compact card for one Tracked Coin: logo, name, ticker, price, 24h Change, high/low and volume.",
+      "html": "<article class=\"ds-coin-card\"><div class=\"ds-coin-head\"><span class=\"ds-coin-logo\"></span><h2 class=\"ds-coin-heading\"><span class=\"ds-coin-name\">Solana</span> <span class=\"ds-coin-ticker\">SOL</span></h2></div><dl class=\"ds-coin-stats\"><div class=\"ds-coin-top\"><div class=\"ds-stat\"><dt>Price</dt><dd class=\"ds-coin-price\">187.42 <span class=\"ds-unit\">USDT</span></dd></div><div class=\"ds-stat ds-stat-end\"><dt>24h Change</dt><dd class=\"ds-up\">+4.18%</dd></div></div><div class=\"ds-stat\"><dt>24h High</dt><dd>189.10</dd></div><div class=\"ds-stat\"><dt>24h Low</dt><dd>178.55</dd></div><div class=\"ds-stat ds-stat-row\"><dt>24h Volume</dt><dd>1.2B <span class=\"ds-unit\">USDT</span></dd></div></dl></article>",
+      "css": ".ds-coin-card{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; display:flex; flex-direction:column; gap:16px; width:240px; padding:16px; background:#141821; color:#e8eaef; border:1px solid #262c38; border-radius:12px;} .ds-coin-head{display:flex; align-items:center; gap:12px;} .ds-coin-logo{width:32px; height:32px; border-radius:9999px; background:linear-gradient(135deg,#9945ff,#14f195); flex-shrink:0;} .ds-coin-heading{display:flex; flex:1; min-width:0; align-items:baseline; gap:8px; margin:0; font-size:1rem; font-weight:500;} .ds-coin-ticker{margin-left:auto; font-family: var(--font-geist-mono, \"Geist Mono\"), ui-monospace, monospace; font-size:0.75rem; font-weight:400; color:#8a93a6;} .ds-coin-stats{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:0; font-size:0.875rem; font-variant-numeric:tabular-nums;} .ds-coin-top{grid-column:span 2; display:flex; justify-content:space-between; gap:12px;} .ds-stat{display:flex; flex-direction:column; gap:4px;} .ds-stat-end{align-items:flex-end;} .ds-stat-row{grid-column:span 2; flex-direction:row; justify-content:space-between; align-items:center;} .ds-stat dt{font-size:0.75rem; color:#8a93a6;} .ds-stat dd{margin:0;} .ds-coin-price{font-size:1.25rem; line-height:1.75rem; font-weight:500;} .ds-up{color:#3dd68c; font-weight:500;} .ds-unit{font-size:0.75rem; font-weight:400; color:#8a93a6;}"
+    },
+    {
+      "name": "Featured Badge",
+      "kind": "chip",
+      "refersTo": "featured-badge",
+      "description": "Marks the Featured Card, followed by the 24h Change that earned it.",
+      "html": "<p class=\"ds-featured\"><span class=\"ds-featured-badge\">Featured</span><span class=\"ds-featured-change\">+4.18%</span></p>",
+      "css": ".ds-featured{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:8px; margin:0; font-size:0.875rem; font-weight:500; font-variant-numeric:tabular-nums;} .ds-featured-badge{padding:2px 10px; border-radius:9999px; background:#1c212c; color:#e8eaef; font-size:0.75rem; font-weight:600; letter-spacing:0.025em; text-transform:uppercase;} .ds-featured-change{color:#3dd68c;}"
+    },
+    {
+      "name": "Connection Status Badge",
+      "kind": "chip",
+      "refersTo": "connection-badge-live",
+      "description": "The header's always-visible status: Live (mint), Disconnected (coral), Connecting/Reconnecting (neutral).",
+      "html": "<div class=\"ds-badges\"><p class=\"ds-conn ds-conn-live\"><span class=\"ds-conn-dot\"></span>Live</p><p class=\"ds-conn ds-conn-neutral\"><span class=\"ds-conn-dot\"></span>Reconnecting</p><p class=\"ds-conn ds-conn-down\"><span class=\"ds-conn-dot\"></span>Disconnected</p></div>",
+      "css": ".ds-badges{display:flex; gap:8px; flex-wrap:wrap;} .ds-conn{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:8px; margin:0; padding:4px 12px; border:1px solid; border-radius:9999px; font-size:0.75rem; font-weight:500; transition:color 200ms ease, background-color 200ms ease, border-color 200ms ease;} .ds-conn-dot{width:6px; height:6px; border-radius:9999px; background:currentColor;} .ds-conn-live{color:#3dd68c; background:rgba(61,214,140,0.1); border-color:rgba(61,214,140,0.3);} .ds-conn-down{color:#ff6370; background:rgba(255,99,112,0.1); border-color:rgba(255,99,112,0.3);} .ds-conn-neutral{color:#8a93a6; background:#141821; border-color:#262c38;}"
+    },
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "control",
+      "description": "Grid search by name or ticker, with an inset magnifier.",
+      "html": "<div class=\"ds-search\"><svg viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"8.5\" cy=\"8.5\" r=\"5.75\"/><path d=\"m13 13 4 4\"/></svg><input type=\"search\" placeholder=\"Search by name or ticker\" aria-label=\"Search coins\"></div>",
+      "css": ".ds-search{position:relative; width:288px;} .ds-search svg{position:absolute; left:12px; top:50%; width:16px; height:16px; transform:translateY(-50%); color:#8a93a6; pointer-events:none;} .ds-search input{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; box-sizing:border-box; width:100%; height:40px; padding:0 12px 0 36px; background:#141821; color:#e8eaef; border:1px solid #262c38; border-radius:8px; font-size:0.875rem;} .ds-search input::placeholder{color:#8a93a6;} .ds-search input:focus-visible{border-color:#8a93a6; outline: none; box-shadow: 0 0 0 2px rgba(138,147,166,0.3);}"
+    },
+    {
+      "name": "Sort Select",
+      "kind": "input",
+      "refersTo": "control",
+      "description": "Chooses the grid's sort.",
+      "html": "<select class=\"ds-select\" aria-label=\"Sort by\"><option>Default order</option><option>24h Change</option><option>Name</option><option>24h Volume</option></select>",
+      "css": ".ds-select{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; width:160px; height:40px; padding:0 12px; background:#141821; color:#e8eaef; border:1px solid #262c38; border-radius:8px; font-size:0.875rem;} .ds-select:focus-visible{border-color:#8a93a6; outline: none; box-shadow: 0 0 0 2px rgba(138,147,166,0.3);}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The only button style: Reload, Try again.",
+      "html": "<button type=\"button\" class=\"ds-btn\">Reload</button>",
+      "css": ".ds-btn{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; height:40px; padding:0 16px; background:#141821; color:#e8eaef; border:1px solid #262c38; border-radius:8px; font-size:0.875rem; font-weight:500; cursor:pointer;} .ds-btn:hover{background:#1c212c;} .ds-btn:focus-visible{outline: none; box-shadow: 0 0 0 2px rgba(138,147,166,0.3);}"
+    },
+    {
+      "name": "Candle Interval Selector",
+      "kind": "custom",
+      "refersTo": "segmented-control",
+      "description": "Segmented radio control for the Featured Card's Candle interval.",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\" aria-label=\"Candle interval\"><button role=\"radio\" aria-checked=\"false\">5m</button><button role=\"radio\" aria-checked=\"true\">15m</button><button role=\"radio\" aria-checked=\"false\">30m</button><button role=\"radio\" aria-checked=\"false\">1h</button></div>",
+      "css": ".ds-seg{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; display:inline-flex; padding:2px; background:#141821; border:1px solid #262c38; border-radius:8px; font-size:0.75rem; font-weight:500; font-variant-numeric:tabular-nums;} .ds-seg button{font:inherit; padding:6px 12px; border:0; border-radius:6px; background:transparent; color:#8a93a6; cursor:pointer;} .ds-seg button:hover{color:#e8eaef;} .ds-seg button[aria-checked=\"true\"]{background:#1c212c; color:#e8eaef;} .ds-seg button:focus-visible{outline:none; box-shadow:0 0 0 2px rgba(138,147,166,0.4);}"
+    },
+    {
+      "name": "Absent Notice",
+      "kind": "custom",
+      "refersTo": "absent-notice",
+      "description": "Dashed outline for content that should be there and isn't: empty grid, chart unavailable, crashed section.",
+      "html": "<p class=\"ds-absent\">No coins match</p>",
+      "css": ".ds-absent{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; margin:0; padding:40px 16px; border:1px dashed #262c38; border-radius:12px; color:#8a93a6; font-size:0.875rem; text-align:center;}"
+    },
+    {
+      "name": "Reconnecting Toast",
+      "kind": "custom",
+      "refersTo": "toast-reconnecting",
+      "description": "Persistent floating pill while the feed reconnects; the one element with a shadow.",
+      "html": "<div class=\"ds-toast\" role=\"status\"><span class=\"ds-spinner\"></span>Reconnecting…</div>",
+      "css": ".ds-toast{font-family: var(--font-geist-sans, \"Geist\"), ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; justify-content:center; gap:8px; width:13rem; padding:12px 16px; box-sizing:border-box; background:#1c212c; color:#e8eaef; border:1px solid #262c38; border-radius:9999px; font-size:0.8125rem; box-shadow:0 4px 12px rgba(0,0,0,0.1);} .ds-spinner{width:14px; height:14px; border:2px solid #8a93a6; border-right-color:transparent; border-radius:9999px; animation:ds-spin 0.8s linear infinite;} @keyframes ds-spin{to{transform:rotate(360deg)}} @media (prefers-reduced-motion: reduce){.ds-spinner{animation-duration:2.4s}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Honest Instrument",
+    "overview": "crypto-dash is built like a precision instrument that never lies about its reading. The case is dark and quiet, so the numbers are the brightest thing on screen. Only two colors carry meaning, up and down, and the instrument shows plainly when its reading can't be trusted: the whole face dims when the feed is not Live. Nothing on the surface is ornamental. Each border, tone shift and transition marks a state, a boundary or a change in the data.\n\nThe tone is **quiet, technical, confident**. One element is the centrepiece: the Featured Card is full width, has the largest type on the page and carries the only chart. The grid of Coin Cards below it works as a reference. The grid is fairly dense but never a spreadsheet: each coin keeps its own card with a logo, a name and a small hierarchy of stats. Motion is used sparingly and only to keep the reader oriented: cards glide to new places, the Featured Card crossfades when the Featured Coin changes, and loading slots breathe gently.\n\nThe one confirmed visual rejection is the dense table. The dashboard must never collapse into rows and columns of figures.",
+    "keyCharacteristics": [
+      "Dark only. Depth comes from three tonal layers plus 1px hairline borders, never from shadows at rest.",
+      "Color is data: mint means up or Live, coral means down or Disconnected. Nothing else is chromatic.",
+      "Every number uses tabular figures in a slot with a fixed line height, so live updates never shift the layout.",
+      "Absence is drawn as a dashed outline. Staleness is drawn as dimming.",
+      "One centrepiece (the Featured Card), then a quiet grid of equals."
+    ],
+    "rules": [
+      {
+        "name": "The Chroma Is Data Rule",
+        "body": "Signal Mint and Signal Coral are the only chromatic colors, and they encode direction (up/down) or trust (Live/Disconnected). Never use them for buttons, links, emphasis or decoration.",
+        "section": "colors"
+      },
+      {
+        "name": "The Sign Travels With The Color Rule",
+        "body": "A 24h Change is always signed (+2.41%, −1.08%), so direction never depends on color alone.",
+        "section": "colors"
+      },
+      {
+        "name": "The Dim Is The Truth Rule",
+        "body": "When the feed is not Live, the content area drops to 60% opacity (75% while first Connecting), which keeps the dimmed values above 4.5:1. Staleness is expressed through opacity, never by recoloring values.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every live number is set in tabular figures inside a box with a fixed height and line height (for example a 20px line in a 20px box), so a ticking price never nudges its neighbors.",
+        "section": "typography"
+      },
+      {
+        "name": "The Quiet Unit Rule",
+        "body": "The Quote Asset follows a value as a 0.75rem Fog Gray \"USDT\", never as `$` or \"USD\", and never at the size of the number.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Centrepiece Rule",
+        "body": "Only the Featured Card spans the full width, uses Display type or carries a chart. Coin Cards are deliberately equal to one another.",
+        "section": "layout"
+      },
+      {
+        "name": "The Reserved Space Rule",
+        "body": "Whatever arrives late already has its box: skeletons are sized like the value they stand in for, the chart's box is server-rendered at full size, and \"Featured since\" reserves its width. Data arriving never moves the layout.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat-At-Rest Rule",
+        "body": "Surfaces that sit in the page have no shadow. A shadow is reserved for things that float above the page.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Dashed Means Absent Rule",
+        "body": "A dashed Hairline Steel outline with no fill marks a place where something should be and isn't: the empty grid (\"No coins match\"), the chart loading or unavailable, and a crashed section's notice. A solid border always means real content.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do build depth with tone: Midnight Ink (#0b0d12) floor, Graphite Panel (#141821) cards, Lifted Slate (#1c212c) for raised or selected elements inside a panel, and a 1px Hairline Steel (#262c38) border on every edge.",
+      "Do set every live number in tabular figures inside a fixed-height slot, so updates never shift the layout.",
+      "Do follow prices and volumes with a 0.75rem Fog Gray \"USDT\".",
+      "Do sign every 24h Change and color it Signal Mint (up), Signal Coral (down) or Fog Gray (flat).",
+      "Do draw absent content (an empty result, a chart that is loading or unavailable, a crashed section) as a dashed Hairline Steel outline with Fog Gray text.",
+      "Do dim the content area with opacity alone when the feed is not Live: 60%, or 75% while first Connecting.",
+      "Do keep radii concentric and growing with the container: 6px inside 8px, 12px for cards, 16px for the Featured Card, and pills for status.",
+      "Do keep motion to the two curves, and replace movement with a crossfade under reduced motion."
+    ],
+    "donts": [
+      "Don't collapse the dashboard into a dense table of rows and columns. Each coin keeps its own card.",
+      "Don't use Signal Mint or Signal Coral for anything except direction and Connection Status. No green buttons, no red emphasis.",
+      "Don't put a shadow on anything that sits in the page. Only floating elements (the toast, future popovers) may have one.",
+      "Don't fill controls with color to show state. Hover, focus and selection shift the border, the ring, the fill tone or the text.",
+      "Don't give a Coin Card the Featured Card's treatment (Display type, a chart, full width). There is one centrepiece.",
+      "Don't introduce a light theme. The system is dark only.",
+      "Don't remove or restyle TradingView's attribution logo on the chart."
+    ]
+  }
+}

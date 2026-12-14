@@ -5,6 +5,17 @@
 export const CANDLE_INTERVALS = ["5m", "15m", "30m", "1h"] as const;
 export type CandleInterval = (typeof CANDLE_INTERVALS)[number];
 
+/**
+ * Each Candle interval spelled out, as a screen reader should say it:
+ * read aloud, "15m" sounds like 15 metres.
+ */
+export const CANDLE_INTERVAL_NAMES: Record<CandleInterval, string> = {
+  "5m": "5 minutes",
+  "15m": "15 minutes",
+  "30m": "30 minutes",
+  "1h": "1 hour",
+};
+
 /** The Candle interval the dashboard opens with, and the evaluation's. */
 export const DEFAULT_CANDLE_INTERVAL: CandleInterval = "15m";
 

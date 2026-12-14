@@ -12,19 +12,26 @@ import { dogeLeads, solLeads } from "./markets";
 
 const FIVE_MINUTES = 5 * 60_000;
 
+/** How a screen reader names each Candle interval. */
+const spokenInterval: Record<string, string> = {
+  "5m": "5 minutes",
+  "15m": "15 minutes",
+  "30m": "30 minutes",
+  "1h": "1 hour",
+};
+
 /** The Featured Card's Candle interval choice, e.g. "5m". */
 function intervalChoice(page: Page, interval: string) {
   return featuredCard(page)
     .getByRole("group", { name: "Candle interval" })
-    .getByRole("radio", { name: interval, exact: true });
+    .getByRole("radio", { name: spokenInterval[interval], exact: true });
 }
 
 /** Picks a Candle interval as a visitor does, by clicking its label. */
 async function selectInterval(page: Page, interval: string) {
   await featuredCard(page)
     .getByRole("group", { name: "Candle interval" })
-    .locator("label")
-    .filter({ hasText: new RegExp(`^${interval}$`) })
+    .getByText(interval, { exact: true })
     .click();
 }
 
@@ -51,7 +58,7 @@ test("switching to 5m shows 24 hours of 5-minute Candles, from our server, on th
   await expect(page).toHaveURL(/[?&]interval=5m(&|$)/);
   await expect(candleChart(page)).toHaveAttribute("data-candle-count", "288");
   await expect(candleChart(page)).toHaveAccessibleName(
-    "Solana Candle chart, last 24 hours of 5m Candles",
+    "Solana Candle chart, last 24 hours, one Candle every 5 minutes",
   );
   // Re-subscribed on the same connection.
   await fakeBinance.waitForStream("solusdt@kline_5m");
@@ -137,6 +144,23 @@ test("when an interval's history fails, the chart shows Chart unavailable", asyn
   await expect(intervalChoice(page, "1h")).toBeChecked();
 });
 
+test("an unavailable chart can be tried again, and draws once the history loads", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  fakeBinance.setCandleHistoryFails(true);
+  await page.goto("/?interval=1h");
+  const tryAgain = featuredCard(page).getByRole("button", { name: "Try again" });
+  await expect(tryAgain).toBeVisible();
+
+  fakeBinance.setCandleHistoryFails(false);
+  await tryAgain.click();
+
+  await expect(candleChart(page)).toHaveAttribute("data-candle-count", "24");
+  await expect(featuredCard(page).getByText("Chart unavailable")).toHaveCount(0);
+});
+
 test("the interval is kept when the Featured Coin changes", async ({
   page,
   request,
@@ -158,7 +182,7 @@ test("the interval is kept when the Featured Coin changes", async ({
   await expect(intervalChoice(page, "5m")).toBeChecked();
   await expect(page).toHaveURL(/[?&]interval=5m(&|$)/);
   await expect(candleChart(page)).toHaveAccessibleName(
-    "Dogecoin Candle chart, last 24 hours of 5m Candles",
+    "Dogecoin Candle chart, last 24 hours, one Candle every 5 minutes",
   );
   await expect(candleChart(page)).toHaveAttribute("data-candle-count", "288");
   await fakeBinance.waitForStream("dogeusdt@kline_5m");

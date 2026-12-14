@@ -2,6 +2,7 @@
 
 import { catchError, type ErrorInfo } from "next/error";
 import { useSyncExternalStore, type ReactNode } from "react";
+import { compactButtonClassName } from "@/components/button";
 
 /**
  * An error boundary around one section of the dashboard, such as the
@@ -47,7 +48,7 @@ function SectionFallback(
       <button
         type="button"
         onClick={() => retry()}
-        className="h-8 rounded-lg border border-border bg-surface px-3 text-sm font-medium hover:bg-surface-raised focus-visible:ring-2 focus-visible:ring-muted/30 focus-visible:outline-none"
+        className={compactButtonClassName}
       >
         Try again
       </button>
