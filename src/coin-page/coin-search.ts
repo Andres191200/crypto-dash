@@ -1,3 +1,4 @@
+import { movedActive } from "@/components/ui/dropdown-navigation";
 import { matches, NO_COINS_MATCH } from "@/dashboard/grid";
 import type { Ticker, TrackedCoin } from "@/tracked-coins";
 
@@ -126,9 +127,8 @@ function pressed(search: CoinSearch, key: string): CoinSearch {
   if (active === null) return search;
   switch (key) {
     case "ArrowDown":
-      return { ...search, active: Math.min(active + 1, results.length - 1) };
     case "ArrowUp":
-      return { ...search, active: Math.max(active - 1, 0) };
+      return { ...search, active: movedActive(key, active, results.length) };
     case "Enter":
       return picked(search, active);
     default:

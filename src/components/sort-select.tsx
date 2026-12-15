@@ -1,8 +1,13 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { controlClassName } from "@/components/control";
-import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
+import {
+  Dropdown,
+  DropdownItem,
+  useDropdownIds,
+} from "@/components/ui/dropdown";
+import { movedActive } from "@/components/ui/dropdown-navigation";
 import type { GridQuery } from "@/dashboard/dashboard-model";
 
 type Sort = GridQuery["sort"];
@@ -30,20 +35,17 @@ export function SortSelect({
   /** Layout classes from the parent, e.g. its width. */
   className?: string;
 }) {
-  const id = useId();
-  const labelId = `${id}-label`;
-  const listId = `${id}-list`;
-  const optionId = (index: number) => `${id}-option-${index}`;
+  const { labelId, listId, optionId } = useDropdownIds();
 
-  const selectedIndex = SORT_CRITERIA.findIndex(
+  const currentIndex = SORT_CRITERIA.findIndex(
     (criterion) => criterion.value === value,
   );
   const [open, setOpen] = useState(false);
   /** The option the keyboard is on while the list is open. */
-  const [active, setActive] = useState(selectedIndex);
+  const [active, setActive] = useState(currentIndex);
 
   function show() {
-    setActive(selectedIndex);
+    setActive(currentIndex);
     setOpen(true);
   }
 
@@ -54,7 +56,6 @@ export function SortSelect({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    const last = SORT_CRITERIA.length - 1;
     if (!open) {
       if (["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) {
         event.preventDefault();
@@ -62,23 +63,13 @@ export function SortSelect({
       }
       return;
     }
+    const moved = movedActive(event.key, active, SORT_CRITERIA.length);
+    if (moved !== null) {
+      event.preventDefault();
+      setActive(moved);
+      return;
+    }
     switch (event.key) {
-      case "ArrowDown":
-        event.preventDefault();
-        setActive(Math.min(active + 1, last));
-        break;
-      case "ArrowUp":
-        event.preventDefault();
-        setActive(Math.max(active - 1, 0));
-        break;
-      case "Home":
-        event.preventDefault();
-        setActive(0);
-        break;
-      case "End":
-        event.preventDefault();
-        setActive(last);
-        break;
       case "Enter":
       case " ":
         event.preventDefault();
@@ -119,7 +110,7 @@ export function SortSelect({
             Sort by
           </span>
           <span className="min-w-0 flex-1 truncate">
-            {SORT_CRITERIA[selectedIndex].label}
+            {SORT_CRITERIA[currentIndex].label}
           </span>
           {/* Points down when closed and up when open, turning with the
               panel's opening; under reduced motion it flips at once. */}
@@ -144,7 +135,7 @@ export function SortSelect({
         <DropdownItem
           key={criterion.value}
           id={optionId(index)}
-          current={index === selectedIndex}
+          current={index === currentIndex}
           active={index === active}
           onSelect={() => pick(index)}
           onHighlight={() => setActive(index)}

@@ -1,4 +1,23 @@
-import type { ReactNode } from "react";
+import { useId, useMemo, type ReactNode } from "react";
+
+/**
+ * The element ids a `Dropdown` and its trigger point at each other with:
+ * the trigger's, its label's, the list's and each option's, by its index,
+ * for the trigger's `aria-activedescendant`. They stay the same across
+ * renders, so effects can depend on them.
+ */
+export function useDropdownIds() {
+  const id = useId();
+  return useMemo(
+    () => ({
+      triggerId: `${id}-trigger`,
+      labelId: `${id}-label`,
+      listId: `${id}-list`,
+      optionId: (index: number) => `${id}-option-${index}`,
+    }),
+    [id],
+  );
+}
 
 /**
  * A floating panel anchored below its trigger, holding a list of options

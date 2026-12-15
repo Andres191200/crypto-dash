@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import type { ChartRange } from "@/coin-page/chart-range";
 import { coinPageHref } from "@/coin-page/coin-page-address";
 import {
@@ -12,16 +12,18 @@ import {
 import { CoinLogo } from "@/components/coin-card";
 import { controlClassName } from "@/components/control";
 import { SearchIcon } from "@/components/search-icon";
-import { Dropdown, DropdownItem } from "@/components/ui/dropdown";
+import {
+  Dropdown,
+  DropdownItem,
+  useDropdownIds,
+} from "@/components/ui/dropdown";
 import { trackedCoins, type TrackedCoin } from "@/tracked-coins";
 
-/** The keys the open search's list answers to. */
+/**
+ * The keys the open search's list answers to; Home and End stay with the
+ * box's text.
+ */
 const LIST_KEYS = ["ArrowDown", "ArrowUp", "Enter", "Escape"];
-
-/** The element id of the search's result at `index`. */
-function optionId(searchId: string, index: number): string {
-  return `${searchId}-option-${index}`;
-}
 
 /**
  * The Coin Page's search, an editable combobox that moves between Coin
@@ -42,10 +44,12 @@ export function CoinSearch({
   chartRange: ChartRange | null;
 }) {
   const router = useRouter();
-  const id = useId();
-  const labelId = `${id}-label`;
-  const inputId = `${id}-input`;
-  const listId = `${id}-list`;
+  const {
+    triggerId: inputId,
+    labelId,
+    listId,
+    optionId,
+  } = useDropdownIds();
 
   const [search, setSearch] = useState(() =>
     startCoinSearch(trackedCoins, coin.ticker),
@@ -69,9 +73,9 @@ export function CoinSearch({
   useEffect(() => {
     if (!open || active === null) return;
     document
-      .getElementById(optionId(id, active))
+      .getElementById(optionId(active))
       ?.scrollIntoView({ block: "nearest" });
-  }, [id, open, active]);
+  }, [optionId, open, active]);
 
   return (
     <Dropdown
@@ -94,7 +98,7 @@ export function CoinSearch({
             aria-expanded={open}
             aria-controls={listId}
             aria-activedescendant={
-              open && active !== null ? optionId(id, active) : undefined
+              open && active !== null ? optionId(active) : undefined
             }
             placeholder="Search by name or ticker"
             autoComplete="off"
@@ -125,7 +129,7 @@ export function CoinSearch({
       {search.results.map((result, index) => (
         <DropdownItem
           key={result.coin.ticker}
-          id={optionId(id, index)}
+          id={optionId(index)}
           current={result.current}
           active={index === active}
           onSelect={() => send({ type: "pick", index })}
