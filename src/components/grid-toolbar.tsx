@@ -1,14 +1,7 @@
 import { controlClassName } from "@/components/control";
-import { Select, type SelectOption } from "@/components/select";
+import { SortSelect } from "@/components/sort-select";
 import type { GridQuery } from "@/dashboard/dashboard-model";
 import { naturalDirection } from "@/dashboard/grid-query-url";
-
-const SORT_OPTIONS: SelectOption<GridQuery["sort"]>[] = [
-  { value: "default", label: "Default Order" },
-  { value: "change", label: "24h Change" },
-  { value: "name", label: "Name" },
-  { value: "volume", label: "24h Volume" },
-];
 
 /** How a sort's direction reads, e.g. "A to Z" for ascending Name. */
 function directionLabel(query: GridQuery): string | null {
@@ -74,12 +67,10 @@ export function GridToolbar({
         />
       </div>
       <div className="flex w-full items-center gap-2 sm:w-auto">
-        <Select
-          label="Sort by"
-          options={SORT_OPTIONS}
+        <SortSelect
           value={query.sort}
           onChange={(sort) => onQueryChange(sortedBy(query, sort))}
-          className="min-w-0 flex-1 sm:w-40 sm:flex-none"
+          className="min-w-0 flex-1 sm:w-52 sm:flex-none"
         />
         <DirectionToggle query={query} onQueryChange={onQueryChange} />
       </div>
