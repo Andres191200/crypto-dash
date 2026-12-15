@@ -1,19 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { readCoinPageAddress } from "@/coin-page/coin-page-address";
+import { readCoinPagePath } from "@/coin-page/coin-page-address";
 
 /**
  * Settles a Coin Page's address before anything renders, so each answer
  * gets its real HTTP status: a page rendered for a ticker outside the
  * prerendered ones streams from a shell, too late for its status to change.
  * Another spelling of a Tracked Coin's ticker redirects to its lowercase
- * address, keeping the query, and a ticker that is not a Tracked Coin's is
- * not found.
+ * address, keeping the query, and a ticker that is not a Tracked Coin's, or
+ * not even valid percent-encoding, is not found.
  */
 export function proxy(request: NextRequest) {
-  const ticker = decodeURIComponent(
-    request.nextUrl.pathname.slice("/coins/".length),
-  );
-  const address = readCoinPageAddress(ticker);
+  const address = readCoinPagePath(request.nextUrl.pathname);
   switch (address.kind) {
     case "coin":
       return NextResponse.next();
@@ -30,5 +27,7 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // Next.js reads the matcher at build time, so it is spelled out here
+  // rather than taken from the Coin Pages' address prefix.
   matcher: "/coins/:ticker",
 };
