@@ -1,6 +1,8 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { ConnectionBadge } from "@/components/connection-badge";
 import { LocalTime } from "@/components/local-time";
+import { textLinkClassName } from "@/components/text-link";
 import type { DashboardView } from "@/dashboard/dashboard-model";
 
 /**
@@ -11,14 +13,21 @@ import type { DashboardView } from "@/dashboard/dashboard-model";
  * the dim is lighter: the snapshot is honest about not being live yet, and
  * every load brightens gently to Live rather than flashing from half
  * opacity.
+ *
+ * A page other than the dashboard, such as a Coin Page, passes `page`: its
+ * wordmark then links back to the dashboard, the page brings its own
+ * `<h1>`, and its navigation sits above the cards, never dimmed, since it
+ * is not data.
  */
 export function DashboardLayout({
   connection,
   pricesAsOf,
+  page,
   children,
 }: {
   connection: DashboardView["connection"];
   pricesAsOf: DashboardView["pricesAsOf"];
+  page?: { navigation: ReactNode };
   children: ReactNode;
 }) {
   const note = connectionNote(connection, pricesAsOf);
@@ -27,7 +36,17 @@ export function DashboardLayout({
       <header className="border-b border-border">
         <div className="mx-auto max-w-screen-2xl px-4 sm:px-6">
           <div className="flex items-center justify-between gap-4 py-4">
-            <h1 className="text-lg font-semibold tracking-tight">crypto-dash</h1>
+            {page ? (
+              <p className="text-lg font-semibold tracking-tight">
+                <Link href="/" className={textLinkClassName}>
+                  crypto-dash
+                </Link>
+              </p>
+            ) : (
+              <h1 className="text-lg font-semibold tracking-tight">
+                crypto-dash
+              </h1>
+            )}
             <ConnectionBadge status={connection.status} />
           </div>
           {/* Always rendered, so the note is announced when it appears. */}
@@ -41,6 +60,11 @@ export function DashboardLayout({
         </div>
       </header>
       <main className="mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6">
+        {page && (
+          <nav className="mb-6 flex flex-col items-start gap-4">
+            {page.navigation}
+          </nav>
+        )}
         <div
           // State indication: an opacity-only transition, so it stays on
           // the compositor and is kept under reduced motion.
