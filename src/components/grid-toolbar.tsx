@@ -1,7 +1,9 @@
+import { controlClassName } from "@/components/control";
+import { Select, type SelectOption } from "@/components/select";
 import type { GridQuery } from "@/dashboard/dashboard-model";
 import { naturalDirection } from "@/dashboard/grid-query-url";
 
-const SORT_OPTIONS: { value: GridQuery["sort"]; label: string }[] = [
+const SORT_OPTIONS: SelectOption<GridQuery["sort"]>[] = [
   { value: "default", label: "Default Order" },
   { value: "change", label: "24h Change" },
   { value: "name", label: "Name" },
@@ -27,10 +29,6 @@ function sortedBy(query: GridQuery, sort: GridQuery["sort"]): GridQuery {
     : { search: query.search, sort, direction: naturalDirection(sort) };
 }
 
-/** 40px tall, 44px under a coarse pointer so each is an easy tap. */
-const controlClassName =
-  "h-10 pointer-coarse:h-11 rounded-lg border border-border bg-surface text-base focus-visible:border-muted focus-visible:ring-2 focus-visible:ring-muted/30 focus-visible:outline-none sm:text-sm";
-
 /**
  * The controls for the grid, set between the Featured Card and the grid so
  * it is clear they apply to the grid only.
@@ -48,7 +46,8 @@ export function GridToolbar({
       aria-label="Grid toolbar"
       className="flex flex-wrap items-center gap-3"
     >
-      <div className="relative w-full sm:w-72">
+      {/* The search takes whatever width the sort controls leave. */}
+      <div className="relative w-full sm:w-auto sm:min-w-0 sm:flex-1">
         <svg
           aria-hidden
           viewBox="0 0 20 20"
@@ -71,27 +70,17 @@ export function GridToolbar({
           onChange={(event) =>
             onQueryChange({ ...query, search: event.target.value })
           }
-          // 16px text on small screens, so focusing it doesn't zoom iOS.
           className={`${controlClassName} w-full pr-3 pl-9 placeholder:text-muted`}
         />
       </div>
-      <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-        <select
-          aria-label="Sort by"
+      <div className="flex w-full items-center gap-2 sm:w-auto">
+        <Select
+          label="Sort by"
+          options={SORT_OPTIONS}
           value={query.sort}
-          onChange={(event) =>
-            onQueryChange(
-              sortedBy(query, event.target.value as GridQuery["sort"]),
-            )
-          }
-          className={`${controlClassName} min-w-0 flex-1 px-3 sm:w-40 sm:flex-none`}
-        >
-          {SORT_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+          onChange={(sort) => onQueryChange(sortedBy(query, sort))}
+          className="min-w-0 flex-1 sm:w-40 sm:flex-none"
+        />
         <DirectionToggle query={query} onQueryChange={onQueryChange} />
       </div>
     </div>
