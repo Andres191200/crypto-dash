@@ -1,4 +1,4 @@
-import { matches } from "@/dashboard/dashboard-model";
+import { matches, NO_COINS_MATCH } from "@/dashboard/grid";
 import type { Ticker, TrackedCoin } from "@/tracked-coins";
 
 /** One coin in the search's list. */
@@ -150,6 +150,6 @@ function listing(
     open: true,
     results,
     active: results.length > 0 ? activeOf(results) : null,
-    emptyMessage: results.length > 0 ? null : "No coins match",
+    emptyMessage: results.length > 0 ? null : NO_COINS_MATCH,
   };
 }

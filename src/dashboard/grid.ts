@@ -46,6 +46,9 @@ export function matches(coin: TrackedCoin, search: string): boolean {
   );
 }
 
+/** What a search that matches no coin says, on the grid and the Coin Page. */
+export const NO_COINS_MATCH = "No coins match";
+
 /**
  * Explains an empty grid, so a search that found only the Featured Coin
  * never reads as the coin not existing; `null` when the grid has cards.
@@ -59,7 +62,7 @@ export function emptyGridMessage(
   if (featuredCoin && matches(featuredCoin, query.search)) {
     return `${featuredCoin.ticker} is featured above`;
   }
-  return "No coins match";
+  return NO_COINS_MATCH;
 }
 
 /**
