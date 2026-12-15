@@ -1,10 +1,7 @@
 "use client";
 
-import type {
-  Candle,
-  ChartRange,
-  Evaluation,
-} from "@/coin-page/coin-page-model";
+import type { ChartRange } from "@/coin-page/chart-range";
+import type { Candle, Evaluation } from "@/coin-page/coin-page-model";
 import { useChartRange } from "@/coin-page/use-chart-range";
 import { useLiveCoinPage } from "@/coin-page/use-live-coin-page";
 import {

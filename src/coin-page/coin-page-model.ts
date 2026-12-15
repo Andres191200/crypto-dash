@@ -2,8 +2,8 @@
  * The Coin Page model: the deep module that holds one Coin Page's product
  * logic, and the seam it is tested through. A sibling of the dashboard
  * model, it reuses the dashboard's parts (Connection Status, message
- * reading, formatting) rather than repeating them; everything a caller
- * needs is exported from here.
+ * reading, the Candle window, formatting) rather than repeating them. Its
+ * types come from here; the Chart Range's, from `chart-range`.
  */
 import {
   CHART_RANGE_SPECS,
@@ -21,39 +21,27 @@ import {
 } from "@/dashboard/binance-message";
 import { CANDLE_INTERVAL_MS } from "@/dashboard/candle-interval";
 import {
-  hasGap,
-  mergeCandles,
-  withLiveCandle,
+  createCandleWindow,
+  type CandleChartView,
 } from "@/dashboard/candle-window";
-import type { Clock } from "@/dashboard/clock";
-import { createConnection, type SocketRequest } from "@/dashboard/connection";
-import type {
-  CandleChartView,
-  CardData,
-  DashboardView,
-  Evaluation,
-} from "@/dashboard/dashboard-model";
+import { createMissingDeadline, type CardData } from "@/dashboard/card-data";
+import { earliest, type Clock } from "@/dashboard/clock";
 import {
-  formatChange,
-  formatPrice,
-  formatStats,
-  type CoinStats,
-} from "@/dashboard/format";
+  createConnection,
+  type ConnectionView,
+  type SocketRequest,
+} from "@/dashboard/connection";
+import { isNewerEvaluation, type Evaluation } from "@/dashboard/featured-coin";
+import { formatChange, formatPrice, type CoinStats } from "@/dashboard/format";
+import { createViewStore } from "@/dashboard/view-store";
 import type { Ticker, TrackedCoin } from "@/tracked-coins";
 
-export {
-  CHART_RANGE_SPECS,
-  CHART_RANGES,
-  DEFAULT_CHART_RANGE,
-  type ChartRange,
-} from "@/coin-page/chart-range";
 export type { Candle } from "@/dashboard/binance-message";
+export type { CandleChartView } from "@/dashboard/candle-window";
+export type { CardData } from "@/dashboard/card-data";
 export type { Clock } from "@/dashboard/clock";
-export type {
-  CandleChartView,
-  CardData,
-  Evaluation,
-} from "@/dashboard/dashboard-model";
+export type { ConnectionView } from "@/dashboard/connection";
+export type { Evaluation } from "@/dashboard/featured-coin";
 
 /**
  * A Candle history the Coin Page's chart needs from our server, which
@@ -117,7 +105,7 @@ export type CoinPageView = {
    */
   candleHistoryRequest: CandleHistoryRequest | null;
   /** The Connection Status, exactly as the dashboard has it. */
-  connection: DashboardView["connection"];
+  connection: ConnectionView;
   /**
    * The market stream socket the transport should hold: while it is
    * `null`, none, until the next reconnect is due; a new `attempt` means
@@ -190,9 +178,6 @@ export type CoinPageModel = {
   subscribe(listener: () => void): () => void;
 };
 
-/** How long the stats wait for their first data before they are missing. */
-const MISSING_AFTER_MS = 15_000;
-
 export function createCoinPageModel({
   coin,
   clock,
@@ -216,8 +201,7 @@ export function createCoinPageModel({
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): CoinPageModel {
-  const missingAt = clock.now() + MISSING_AFTER_MS;
-  let waitedTooLong = false;
+  const deadline = createMissingDeadline(clock);
   /** The latest 24h stats from the live @ticker stream. */
   let liveStats: Stats24h | undefined;
   /** When the live @ticker stream last delivered 24h stats. */
@@ -226,60 +210,37 @@ export function createCoinPageModel({
   let latest = evaluation;
   const connection = createConnection(clock);
   let range = chartRange;
-  let chart: CandleChartView =
-    candleHistory === undefined
-      ? { state: "loading" }
-      : candleHistory
-        ? { state: "present", candles: candleHistory }
-        : { state: "unavailable" };
-  let request: CandleHistoryRequest | null =
-    candleHistory === undefined ? { coin: coin.ticker, range } : null;
-  /**
-   * Whether `request` is to fill a gap in a chart that is shown, rather
-   * than to replace a chart that is loading.
-   */
-  let backfilling = false;
-  let current = render();
-  const listeners = new Set<() => void>();
+  const chart = createCandleWindow({
+    windowMs: () => chartRangeWindowMs(range),
+    intervalMs: () => CANDLE_INTERVAL_MS[CHART_RANGE_SPECS[range].interval],
+    gapRequest: historyRequest,
+  });
+  if (candleHistory === undefined) chart.load(historyRequest());
+  else chart.show(candleHistory);
+  const store = createViewStore(render);
+  const changed = store.changed;
 
-  function changed() {
-    current = render();
-    for (const listener of listeners) listener();
-  }
-
-  /**
-   * Shows the chart loading while its Candle history is asked of our
-   * server.
-   */
-  function loadHistory() {
-    chart = { state: "loading" };
-    request = { coin: coin.ticker, range };
-    backfilling = false;
+  /** The coin's Candle history at the Chart Range. */
+  function historyRequest(): CandleHistoryRequest {
+    return { coin: coin.ticker, range };
   }
 
   function render(): CoinPageView {
-    const stats = liveStats ?? latest?.stats[coin.symbol];
-    const status = connection.status();
+    const view = chart.view();
     return {
       coin,
-      stats: stats
-        ? { state: "present", stats: formatStats(stats) }
-        : { state: waitedTooLong ? "missing" : "loading" },
+      stats: deadline.cardData(liveStats ?? latest?.stats[coin.symbol]),
       featured:
         latest?.featured === coin.ticker ? { since: latest.evaluatedAt } : null,
       pricesAsOf: liveStatsAt ?? latest?.evaluatedAt ?? null,
-      connection: {
-        status,
-        dimmed: status !== "live",
-        stillConnecting: connection.stillConnecting(),
-      },
+      connection: connection.view(),
       chartRange: range,
-      chart,
+      chart: view,
       rangeStats:
         range === DEFAULT_CHART_RANGE
           ? null
-          : { label: CHART_RANGE_SPECS[range].label, data: rangeStats(chart) },
-      candleHistoryRequest: request,
+          : { label: CHART_RANGE_SPECS[range].label, data: rangeStats(view) },
+      candleHistoryRequest: chart.request(),
       socket: connection.socket(),
       streams: [
         statsStream(coin.symbol),
@@ -302,45 +263,20 @@ export function createCoinPageModel({
           liveStatsAt = clock.now();
           changed();
           return;
-        case "candle": {
-          // Only a chart that is shown takes live Candles, and only at its
-          // Chart Range's interval: a message from a subscription being
-          // switched away from may still arrive.
-          const { interval } = CHART_RANGE_SPECS[range];
+        case "candle":
+          // Only the Chart Range's interval: a message from a subscription
+          // being switched away from may still arrive.
           if (
-            chart.state !== "present" ||
-            message.symbol !== coin.symbol ||
-            message.interval !== interval
+            message.symbol === coin.symbol &&
+            message.interval === CHART_RANGE_SPECS[range].interval &&
+            chart.receive(message.candle)
           ) {
-            return;
+            changed();
           }
-          const lastOpen = chart.candles.at(-1)?.openTime ?? -Infinity;
-          const candles = withLiveCandle(
-            chart.candles,
-            message.candle,
-            chartRangeWindowMs(range),
-          );
-          if (!candles) return;
-          chart = { state: "present", candles };
-          // Candles missed in between, e.g. while the socket was down or
-          // since the history was fetched, are asked of our server once per
-          // new Candle; the chart keeps showing meanwhile.
-          if (
-            message.candle.openTime > lastOpen &&
-            request === null &&
-            hasGap(candles, CANDLE_INTERVAL_MS[interval])
-          ) {
-            request = { coin: coin.ticker, range };
-            backfilling = true;
-          }
-          changed();
-          return;
-        }
       }
     },
     evaluate(next) {
-      if (!next) return;
-      if (latest && next.evaluatedAt <= latest.evaluatedAt) return;
+      if (!isNewerEvaluation(next, latest)) return;
       latest = next;
       changed();
     },
@@ -356,58 +292,27 @@ export function createCoinPageModel({
     setChartRange(next) {
       if (next === range) return;
       range = next;
-      loadHistory();
+      chart.load(historyRequest());
       changed();
     },
     candleHistoryLoaded(loaded, candles) {
-      if (loaded.coin !== request?.coin || loaded.range !== request.range) {
-        return;
-      }
-      request = null;
-      if (!backfilling) {
-        chart = candles
-          ? { state: "present", candles }
-          : { state: "unavailable" };
-      } else if (candles && chart.state === "present") {
-        const windowMs = chartRangeWindowMs(range);
-        chart = {
-          state: "present",
-          candles: mergeCandles(candles, chart.candles, windowMs),
-        };
-      }
-      // A failed backfill leaves the chart as it is; the next new Candle
-      // asks again.
-      backfilling = false;
-      changed();
+      if (chart.loaded(loaded, candles)) changed();
     },
     retryCandleHistory() {
-      if (chart.state !== "unavailable") return;
-      loadHistory();
+      if (chart.view().state !== "unavailable") return;
+      chart.load(historyRequest());
       changed();
     },
     tick() {
-      let viewChanged = false;
-      if (!waitedTooLong && clock.now() >= missingAt) {
-        waitedTooLong = true;
-        viewChanged = true;
-      }
-      if (connection.tick()) viewChanged = true;
-      if (viewChanged) changed();
+      // Each runs, whether or not the other changed anything.
+      const ticks = [deadline.tick(), connection.tick()];
+      if (ticks.includes(true)) changed();
     },
     nextTickAt() {
-      const due = [
-        waitedTooLong ? null : missingAt,
-        connection.nextTickAt(),
-      ].filter((at) => at !== null);
-      return due.length > 0 ? Math.min(...due) : null;
+      return earliest(deadline.nextTickAt(), connection.nextTickAt());
     },
-    view() {
-      return current;
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    view: store.view,
+    subscribe: store.subscribe,
   };
 }
 

@@ -1,9 +1,6 @@
 import Link from "next/link";
-import {
-  CHART_RANGE_SPECS,
-  type ChartRange,
-  type CoinPageView,
-} from "@/coin-page/coin-page-model";
+import { CHART_RANGE_SPECS, type ChartRange } from "@/coin-page/chart-range";
+import type { CoinPageView } from "@/coin-page/coin-page-model";
 import { CandleChart, ChartPlaceholder } from "@/components/candle-chart";
 import { ChartRangeSelector } from "@/components/chart-range-selector";
 import {

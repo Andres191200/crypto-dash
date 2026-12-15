@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vitest";
+import type { ChartRange } from "@/coin-page/chart-range";
 import {
   createCoinPageModel,
   type Candle,
-  type ChartRange,
   type Clock,
 } from "@/coin-page/coin-page-model";
 import { trackedCoins } from "@/tracked-coins";
