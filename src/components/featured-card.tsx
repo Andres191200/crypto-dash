@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { coinPagePath } from "@/coin-page/coin-page-address";
 import { CandleChart, ChartPlaceholder } from "@/components/candle-chart";
 import { CandleIntervalSelector } from "@/components/candle-interval-selector";
 import {
@@ -7,9 +9,11 @@ import {
   QuoteAsset,
   Stat,
 } from "@/components/coin-card";
+import { FeaturedBadge } from "@/components/featured-badge";
 import { LocalTime } from "@/components/local-time";
+import { textLinkClassName } from "@/components/text-link";
 import type {
-  CandleInterval,
+  FeaturedCandleInterval,
   FeaturedCardView,
 } from "@/dashboard/dashboard-model";
 
@@ -25,8 +29,8 @@ export function FeaturedCard({
   onRetryChart,
 }: {
   card: FeaturedCardView;
-  candleInterval: CandleInterval;
-  onCandleIntervalChange: (interval: CandleInterval) => void;
+  candleInterval: FeaturedCandleInterval;
+  onCandleIntervalChange: (interval: FeaturedCandleInterval) => void;
   /** Asks again for a Candle history that could not be loaded. */
   onRetryChart: () => void;
 }) {
@@ -55,14 +59,20 @@ export function FeaturedCard({
           {/* Why it is featured, and as of when, read as one line; the
               24h Change itself is in the stats below. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase">
-              Featured
-            </span>
+            <FeaturedBadge />
             <p className="text-xs text-muted tabular-nums">
               Biggest 24h gain as of <LocalTime epochMs={featuredSince} />
             </p>
           </div>
         </div>
+        {/* An explicit link rather than a linked card: the card holds the
+            interval selector, and controls can't nest inside a link. */}
+        <Link
+          href={coinPagePath(coin.ticker)}
+          className={`ml-auto shrink-0 py-1 text-sm font-medium whitespace-nowrap text-muted pointer-coarse:py-3 ${textLinkClassName}`}
+        >
+          View {coin.ticker} <span aria-hidden>→</span>
+        </Link>
       </div>
 
       {/* From 1024px up the price leads one row, and the stats it supports
@@ -128,6 +138,7 @@ export function FeaturedCard({
           <CandleChart
             key={`${coin.ticker}-${candleInterval}`}
             coinName={coin.name}
+            duration="24 hours"
             interval={candleInterval}
             candles={chart.candles}
           />

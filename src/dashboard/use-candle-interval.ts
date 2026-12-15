@@ -6,7 +6,7 @@ import {
   readCandleInterval,
   writeCandleInterval,
 } from "@/dashboard/candle-interval-url";
-import type { CandleInterval } from "@/dashboard/dashboard-model";
+import type { FeaturedCandleInterval } from "@/dashboard/dashboard-model";
 import { updateUrl, useHistoryNavigation } from "@/dashboard/url-state";
 
 /**
@@ -15,8 +15,8 @@ import { updateUrl, useHistoryNavigation } from "@/dashboard/url-state";
  * entry, and back and forward bring their entry's interval back.
  */
 export function useCandleInterval(): [
-  CandleInterval,
-  (next: CandleInterval) => void,
+  FeaturedCandleInterval,
+  (next: FeaturedCandleInterval) => void,
 ] {
   const searchParams = useSearchParams();
   const [interval, setIntervalState] = useState(() =>
@@ -25,7 +25,7 @@ export function useCandleInterval(): [
 
   useHistoryNavigation((params) => setIntervalState(readCandleInterval(params)));
 
-  function selectInterval(next: CandleInterval) {
+  function selectInterval(next: FeaturedCandleInterval) {
     if (next === interval) return;
     updateUrl((params) => writeCandleInterval(params, next));
     setIntervalState(next);

@@ -119,7 +119,12 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
   const featured = selectFeaturedCoin(trackedCoins, stats);
   // The chart shows the move that made the coin featured.
   const candles = featured
-    ? await fetchCandleHistory(restUrl, featured.symbol, DEFAULT_CANDLE_INTERVAL)
+    ? await fetchCandleHistory(
+        restUrl,
+        featured.symbol,
+        DEFAULT_CANDLE_INTERVAL,
+        CANDLES_IN_24_HOURS[DEFAULT_CANDLE_INTERVAL],
+      )
     : null;
   const evaluation: Evaluation = {
     featured: featured?.ticker ?? null,
@@ -137,20 +142,52 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
 }
 
 /**
- * The Candle history loader: a Symbol's last 24 hours of Candles at a
- * Candle interval, for the browser, which never asks Binance itself. Each
- * coin and interval is cached and shared by every visitor, but never for
- * more than 2 minutes: the browser also asks here to fill a gap between an
- * older history and the live Candles, which a history older than one
- * Candle would leave open. It never throws: on failure it returns `null`,
- * which is not cached, so the next request tries Binance again.
+ * How much Candle history a chart asks for: its last `candles` Candles at
+ * a Candle interval, e.g. the Featured Card's 24 hours at 5m, or a Coin
+ * Page's Chart Range.
+ */
+export type CandleHistoryLength = {
+  interval: CandleInterval;
+  candles: number;
+};
+
+/**
+ * How long a Candle history is cached, by its Candle interval, in seconds:
+ * shared by every visitor, yet never for as long as one Candle. The browser
+ * also asks here to fill a gap between an older history and the live
+ * Candles, which a history older than one Candle would leave open. So 15m
+ * Candles keep 2 minutes, and 1Y's daily ones an hour.
+ */
+const CANDLE_HISTORY_LIFE: Record<
+  CandleInterval,
+  { stale: number; revalidate: number; expire: number }
+> = {
+  "5m": { stale: 30, revalidate: 60, expire: 2 * 60 },
+  "15m": { stale: 30, revalidate: 60, expire: 2 * 60 },
+  "30m": { stale: 30, revalidate: 60, expire: 2 * 60 },
+  "1h": { stale: 60, revalidate: 5 * 60, expire: 10 * 60 },
+  "4h": { stale: 5 * 60, revalidate: 15 * 60, expire: 30 * 60 },
+  "1d": { stale: 5 * 60, revalidate: 30 * 60, expire: 60 * 60 },
+};
+
+/**
+ * The Candle history loader: a Symbol's last Candles at an interval, for
+ * the browser, which never asks Binance itself. Each coin, interval and
+ * Candle count is cached and shared by every visitor, for a time that
+ * suits its Candle interval (see `CANDLE_HISTORY_LIFE`). It never throws: on failure it returns
+ * `null`, which is not cached, so the next request tries Binance again.
  */
 export async function loadCandleHistory(
   symbol: CoinSymbol,
-  interval: CandleInterval,
+  { interval, candles }: CandleHistoryLength,
 ): Promise<Candle[] | null> {
   try {
-    return await cachedCandleHistory(binanceRestUrl(), symbol, interval);
+    return await cachedCandleHistory(
+      binanceRestUrl(),
+      symbol,
+      interval,
+      candles,
+    );
   } catch {
     return null;
   }
@@ -161,30 +198,32 @@ async function cachedCandleHistory(
   restUrl: string,
   symbol: CoinSymbol,
   interval: CandleInterval,
+  count: number,
 ): Promise<Candle[]> {
   "use cache";
-  cacheLife("candleHistory");
+  cacheLife(CANDLE_HISTORY_LIFE[interval]);
   cacheTag(CANDLE_HISTORY_CACHE_TAG);
-  const candles = await fetchCandleHistory(restUrl, symbol, interval);
+  const candles = await fetchCandleHistory(restUrl, symbol, interval, count);
   if (!candles) throw new Error("The Candle history failed, so it is not cached");
   return candles;
 }
 
 /**
- * A Symbol's last 24 hours of Candles at a Candle interval from Binance
- * REST, oldest first, the last one still open; `null` on failure.
+ * A Symbol's last `count` Candles at a Candle interval from Binance REST,
+ * oldest first, the last one still open; `null` on failure. Binance serves
+ * up to 1000 in one request, more than any chart asks for.
  */
 function fetchCandleHistory(
   restUrl: string,
   symbol: CoinSymbol,
   interval: CandleInterval,
+  count: number,
 ): Promise<Candle[] | null> {
-  const count = CANDLES_IN_24_HOURS[interval];
   return fetchFromBinance(
     restUrl,
     `/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${count}`,
     readCandlesResponse,
-    { event: "candle_history", symbol, interval },
+    { event: "candle_history", symbol, interval, count },
   );
 }
 

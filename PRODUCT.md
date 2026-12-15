@@ -30,17 +30,18 @@ Most crypto dashboards are either a dense table or a copy of an exchange's inter
 - Each visitor's browser streams directly from Binance's public Spot WebSocket. The server only makes cached REST calls, so every visitor sees the same Featured Coin and the first paint already includes its chart (ADR 0001).
 - Visitors whose IP Binance refuses see the Disconnected status. This is accepted and must fail honestly, not look frozen.
 - Long-open tabs are expected: Binance forces a reconnect every 24 hours, and the Featured Card picks up new evaluations without a reload.
-- Search, sort and Candle interval live in the URL, so any view can be shared and reproduced.
+- The dashboard's search, sort and Candle interval, and a Coin Page's Chart Range, live in the URL, so any view can be shared and reproduced.
 
 ## Capabilities and Constraints
 
-- v1 is shipped: Featured Card with a Candle chart (5m / 15m / 30m / 1h, always covering the last 24 hours), a grid of Coin Cards (last price, 24h Change, 24h high/low, 24h Volume), grid search and sort with a live re-sort at most once a minute, Connection Status (Connecting / Live / Reconnecting / Disconnected), per-section error boundaries and a global error page.
+- v1 is shipped: Featured Card with a Candle chart (5m / 15m / 30m / 1h, the Featured Card's always covering the last 24 hours), a grid of Coin Cards (last price, 24h Change, 24h high/low, 24h Volume), grid search and sort with a live re-sort at most once a minute, Connection Status (Connecting / Live / Reconnecting / Disconnected), per-section error boundaries and a global error page.
 - Public, read-only, no accounts, English only, dark theme only.
 - The Quote Asset is always shown as USDT, never as `$` or USD.
-- Search and sort apply to the grid only; they never move, hide or alter the Featured Card.
+- The dashboard's search and sort apply to the grid only; they never move, hide or alter the Featured Card.
 - The vocabulary in `GLOSSARY.md` is binding in the UI and in the code (Tracked Coin, Featured Coin, Featured Card, Coin Card, Connection Status, Candle and so on), including its "Avoid" terms.
 - Stack: Next.js 16, React 19, Tailwind CSS 4, TradingView Lightweight Charts, Sonner for toasts, branded coin logos from `@web3icons/core`. The app runs as a Docker container and is meant to be hosted outside the US (Railway EU West).
-- **Undecided:** Phase 2 is a per-coin view at `/coins/<ticker>` (issue #13). What it shows, and how it relates to the Featured Card and the interval selector, still needs a grilling session.
+- Phase 2 is shipped (issue #13): each Tracked Coin has a Coin Page at `/coins/<ticker>`, reached from its Coin Card or the Featured Card's "View <TICKER> →" link. Another spelling of a ticker redirects to the lowercase address, and anything else under `/coins/` is a 404. A Coin Page shows the coin's live 24-hour stats, the Featured badge when it is the Featured Coin, and a large Candle chart over a Chart Range (1D by default, 7D, 1M or 1Y, each at its own fixed Candle interval, with that range's change, high and low beside it at any range but 1D). A full-width search moves between Coin Pages at the same Chart Range. On the dashboard the sort control is a custom dropdown sharing its panel with that search, and the Featured badge was redesigned.
+- A Coin Page is not a trading view: there is no interval selector on it, and the dashboard's Candle interval does not carry over to it.
 
 ## Brand Commitments
 
@@ -51,6 +52,7 @@ Most crypto dashboards are either a dense table or a copy of an exchange's inter
 ## Evidence on Hand
 
 - The v1 spec with 70 user stories: GitHub issue #2.
+- The Phase 2 (Coin Page) spec with 33 user stories: GitHub issue #13.
 - Architecture decision: `docs/adr/0001-browser-streams-binance-spot-server-caches-rest.md`.
 - Domain language: `GLOSSARY.md`.
 - Engineering proof: CI runs lint, typecheck, unit tests, end-to-end tests against a fake Binance (`e2e/fake-binance.ts`) and a Docker build.

@@ -34,14 +34,20 @@ export function sameGridQuery(a: GridQuery, b: GridQuery): boolean {
   );
 }
 
-/** Whether a coin matches the search, by ticker or name. */
-export function matches(coin: TrackedCoin, { search }: GridQuery): boolean {
+/**
+ * Whether a coin matches a search, case-insensitive, anywhere in its ticker
+ * or name. The grid and the Coin Page's search both find coins this way.
+ */
+export function matches(coin: TrackedCoin, search: string): boolean {
   const text = search.toLowerCase();
   return (
     coin.ticker.toLowerCase().includes(text) ||
     coin.name.toLowerCase().includes(text)
   );
 }
+
+/** What a search that matches no coin says, on the grid and the Coin Page. */
+export const NO_COINS_MATCH = "No coins match";
 
 /**
  * Explains an empty grid, so a search that found only the Featured Coin
@@ -53,10 +59,10 @@ export function emptyGridMessage(
   query: GridQuery,
 ): string | null {
   if (cardCount > 0) return null;
-  if (featuredCoin && matches(featuredCoin, query)) {
+  if (featuredCoin && matches(featuredCoin, query.search)) {
     return `${featuredCoin.ticker} is featured above`;
   }
-  return "No coins match";
+  return NO_COINS_MATCH;
 }
 
 /**

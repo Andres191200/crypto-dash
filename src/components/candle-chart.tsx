@@ -35,23 +35,29 @@ const colors = {
 };
 
 /**
- * The Featured Card's Candle chart, drawn with TradingView Lightweight
- * Charts. The server renders its box at full size, so it takes its place on
- * first paint; the Candles are drawn once the page hydrates.
+ * A Candle chart, such as the Featured Card's or a Coin Page's, drawn with
+ * TradingView Lightweight Charts. The server renders its box at full size,
+ * so it takes its place on first paint; the Candles are drawn once the page
+ * hydrates.
  *
- * Its key should be the Featured Coin and the Candle interval: a new coin
- * or interval starts a new chart, fitted to its 24 hours.
+ * Its key should be the coin and what sets the time it covers (the Featured
+ * Card's interval, a Coin Page's Chart Range): a new one starts a new
+ * chart, fitted to its Candles.
  */
 export function CandleChart({
   coinName,
+  duration,
   interval,
   candles,
 }: {
   coinName: string;
+  /** The time the chart covers, as it is read aloud, e.g. "24 hours". */
+  duration: string;
   interval: CandleInterval;
-  /** The last 24 hours of Candles, oldest first; the last one is current. */
+  /** The Candles over that time, oldest first; the last one is current. */
   candles: readonly Candle[];
 }) {
+  const daily = interval === "1d";
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
@@ -77,24 +83,26 @@ export function CandleChart({
       rightPriceScale: { borderColor: colors.grid },
       timeScale: {
         borderColor: colors.grid,
-        timeVisible: true,
+        // Daily Candles have no time of day worth showing.
+        timeVisible: daily === false,
         tickMarkFormatter: tickMark,
-        // Resizing keeps the 24 hours in view rather than each Candle's width.
+        // Resizing keeps the whole time covered in view rather than each
+        // Candle's width.
         lockVisibleTimeRangeOnResize: true,
-        // The history starts 24 hours ago, so there is nothing to scroll to
-        // before it; pinning the edge also keeps the first time label
-        // inside the axis rather than clipped.
+        // The history starts where the time covered does, so there is
+        // nothing to scroll to before it; pinning the edge also keeps the
+        // first time label inside the axis rather than clipped.
         fixLeftEdge: true,
         // Room after the live Candle, so a time label that falls on it is
         // drawn whole rather than clipped by the price scale.
         rightOffsetPixels: 24,
       },
       // The chart's times are UTC; show them in the visitor's time zone.
-      localization: { timeFormatter: crosshairTime },
+      localization: { timeFormatter: daily ? crosshairDate : crosshairTime },
       // A vertical swipe or wheel over the chart scrolls the page, never
       // the chart: on a phone the chart is most of the screen, and it must
       // not trap the visitor on their way to the grid. Horizontal drags,
-      // horizontal wheel and pinch still explore the 24 hours.
+      // horizontal wheel and pinch still explore the time covered.
       handleScroll: { vertTouchDrag: false },
       handleScale: { mouseWheel: false },
     });
@@ -112,7 +120,7 @@ export function CandleChart({
       seriesRef.current = null;
       drawnRef.current = null;
     };
-  }, []);
+  }, [daily]);
 
   useEffect(() => {
     const series = seriesRef.current;
@@ -148,7 +156,7 @@ export function CandleChart({
   const current = candles.at(-1);
   return (
     <figure
-      aria-label={`${coinName} Candle chart, last 24 hours, one Candle every ${CANDLE_INTERVAL_NAMES[interval]}`}
+      aria-label={`${coinName} Candle chart, last ${duration}, one Candle every ${CANDLE_INTERVAL_NAMES[interval]}`}
       data-candle-count={candles.length}
       className="relative min-h-64 flex-1"
     >
@@ -168,14 +176,14 @@ export function CandleChart({
  * The space a Candle chart takes while the Candle history of a newly
  * selected interval is on its way from our server, or when it failed to
  * load. One status region for both, so a load that fails is announced.
- * An unavailable chart offers to try again.
+ * An unavailable chart offers to try again, given `onRetry`.
  */
 export function ChartPlaceholder({
   state,
   onRetry,
 }: {
   state: "loading" | "unavailable";
-  onRetry: () => void;
+  onRetry?: () => void;
 }) {
   return (
     <div
@@ -190,13 +198,15 @@ export function ChartPlaceholder({
           <p className="max-w-sm text-balance">
             The Candle history couldn’t be loaded.
           </p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className={`mt-3 ${compactButtonClassName}`}
-          >
-            Try again
-          </button>
+          {onRetry && (
+            <button
+              type="button"
+              onClick={onRetry}
+              className={`mt-3 ${compactButtonClassName}`}
+            >
+              Try again
+            </button>
+          )}
         </>
       )}
     </div>
@@ -228,13 +238,37 @@ const dayMonth = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
+const month = new Intl.DateTimeFormat("en-GB", { month: "short" });
+const dayMonthYear = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+/**
+ * An axis label: the time within a day, the date at a new day, the month
+ * at a new month (on a year's chart), and the year at a new year.
+ */
 function tickMark(time: Time, type: TickMarkType): string {
-  return type === TickMarkType.Time || type === TickMarkType.TimeWithSeconds
-    ? hourMinute.format(localDate(time))
-    : dayMonth.format(localDate(time));
+  const date = localDate(time);
+  switch (type) {
+    case TickMarkType.Time:
+    case TickMarkType.TimeWithSeconds:
+      return hourMinute.format(date);
+    case TickMarkType.Month:
+      return month.format(date);
+    case TickMarkType.Year:
+      return String(date.getFullYear());
+    default:
+      return dayMonth.format(date);
+  }
 }
 
 function crosshairTime(time: Time): string {
   const date = localDate(time);
   return `${dayMonth.format(date)} ${hourMinute.format(date)}`;
+}
+
+function crosshairDate(time: Time): string {
+  return dayMonthYear.format(localDate(time));
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { CoinGrid } from "@/components/coin-grid";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { PageLayout } from "@/components/page-layout";
 import { FeaturedCard, NoFeaturedCoin } from "@/components/featured-card";
 import { evaluateWithSwap } from "@/components/featured-swap";
 import { GridToolbar } from "@/components/grid-toolbar";
@@ -41,7 +41,7 @@ export function LiveDashboard({
   useEvaluationRefresh();
   return (
     <>
-      <DashboardLayout
+      <PageLayout
         connection={view.connection}
         pricesAsOf={view.pricesAsOf}
       >
@@ -76,7 +76,7 @@ export function LiveDashboard({
             </div>
           </SectionBoundary>
         </div>
-      </DashboardLayout>
+      </PageLayout>
       <ReconnectingToast
         reconnecting={view.connection.status === "reconnecting"}
       />

@@ -33,8 +33,30 @@ function gridCoins(page: Page) {
     .getByRole("heading", { level: 2 });
 }
 
+/** The SortSelect's trigger, which keeps focus while its list is open. */
 function sortSelect(page: Page) {
   return page.getByRole("combobox", { name: "Sort by" });
+}
+
+/** The SortSelect's list of sort criteria, shown while it is open. */
+function sortCriteria(page: Page) {
+  return page.getByRole("listbox", { name: "Sort by" });
+}
+
+/** Picks a sort criterion, e.g. "Name", with the mouse. */
+async function pickSort(page: Page, criterion: string) {
+  await sortSelect(page).click();
+  await sortCriteria(page).getByRole("option", { name: criterion }).click();
+}
+
+/**
+ * The check mark on a sort criterion, e.g. "Name", which marks the current
+ * one whichever option the keyboard is on.
+ */
+function checkMark(page: Page, criterion: string) {
+  return sortCriteria(page)
+    .getByRole("option", { name: criterion })
+    .locator(":scope > svg");
 }
 
 function directionToggle(page: Page) {
@@ -77,7 +99,7 @@ test("a URL with q, sort and dir opened fresh shows the same grid", async ({
   await openDashboard(page, fakeBinance, "/?q=o&sort=change&dir=asc");
 
   await expect(gridCoins(page)).toHaveText(MATCHING_O_BY_CHANGE_ASC);
-  await expect(sortSelect(page)).toHaveValue("change");
+  await expect(sortSelect(page)).toContainText("24h Change");
   await expect(directionToggle(page)).toHaveAccessibleName(
     "Sort direction: low to high",
   );
@@ -104,7 +126,7 @@ test("picking a sort applies it at once and keeps it in the URL", async ({
   await openDashboard(page, fakeBinance);
   await expect(directionToggle(page)).toBeDisabled();
 
-  await sortSelect(page).selectOption("name");
+  await pickSort(page, "Name");
 
   await expect(page).toHaveURL(/\?sort=name&dir=asc$/);
   await expect(gridCoins(page).first()).toHaveText("Avalanche AVAX");
@@ -120,7 +142,7 @@ test("picking a sort applies it at once and keeps it in the URL", async ({
     featuredCard(page).getByRole("heading", { level: 2 }),
   ).toHaveText("Solana SOL");
 
-  await sortSelect(page).selectOption("default");
+  await pickSort(page, "Default Order");
 
   await expect(page).toHaveURL(/\/$/);
   await expect(gridCoins(page).first()).toHaveText("Bitcoin BTC");
@@ -129,8 +151,85 @@ test("picking a sort applies it at once and keeps it in the URL", async ({
   await page.goBack();
 
   await expect(page).toHaveURL(/\?sort=name&dir=desc$/);
-  await expect(sortSelect(page)).toHaveValue("name");
+  await expect(sortSelect(page)).toContainText("Name");
   await expect(gridCoins(page).first()).toHaveText("XRP XRP");
+});
+
+test("the sort dropdown works with the keyboard", async ({
+  page,
+  fakeBinance,
+}) => {
+  await openDashboard(page, fakeBinance);
+  const select = sortSelect(page);
+  // The selected option is the one the keyboard is on, as the select-only
+  // combobox pattern has it.
+  const selected = sortCriteria(page).getByRole("option", { selected: true });
+
+  // ↓ opens it on the current criterion, which carries the check mark.
+  await select.focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(sortCriteria(page)).toBeVisible();
+  await expect(select).toHaveAttribute("aria-expanded", "true");
+  await expect(selected).toHaveText("Default Order");
+  await expect(checkMark(page, "Default Order")).toBeVisible();
+
+  // ↓ moves to the next criterion, which becomes the selected option while
+  // the check mark stays on the current one; Enter picks it, in its natural
+  // direction.
+  await page.keyboard.press("ArrowDown");
+  await expect(selected).toHaveText("24h Change");
+  await expect(selected).toHaveCount(1);
+  await expect(select).toHaveAttribute(
+    "aria-activedescendant",
+    (await selected.getAttribute("id"))!,
+  );
+  await expect(checkMark(page, "Default Order")).toBeVisible();
+  await expect(checkMark(page, "24h Change")).toBeHidden();
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\?sort=change&dir=desc$/);
+  await expect(sortCriteria(page)).toBeHidden();
+  await expect(select).toContainText("24h Change");
+  await expect(select).toBeFocused();
+  await expect(gridCoins(page).first()).toHaveText("Dogecoin DOGE");
+
+  // Space opens it too, and ↑/↓ move from the selected criterion.
+  await page.keyboard.press("Space");
+  await expect(selected).toHaveText("24h Change");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowUp");
+  await expect(selected).toHaveText("Name");
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(/\?sort=name&dir=asc$/);
+  await expect(gridCoins(page).first()).toHaveText("Avalanche AVAX");
+
+  // Enter opens it, and Escape closes it without picking.
+  await page.keyboard.press("Enter");
+  await expect(sortCriteria(page)).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Escape");
+
+  await expect(sortCriteria(page)).toBeHidden();
+  await expect(select).toBeFocused();
+  await expect(page).toHaveURL(/\?sort=name&dir=asc$/);
+});
+
+test("the open sort dropdown floats over the grid without moving it", async ({
+  page,
+  fakeBinance,
+}) => {
+  await openDashboard(page, fakeBinance);
+  const grid = page.getByRole("list", { name: "Coin Cards" });
+  // Scrolled into view first, so the click doesn't scroll the page.
+  await sortSelect(page).scrollIntoViewIfNeeded();
+  const before = await grid.boundingBox();
+
+  await sortSelect(page).click();
+  await expect(sortCriteria(page)).toBeVisible();
+
+  expect(await grid.boundingBox()).toEqual(before);
 });
 
 test("sorted by 24h Change, the grid re-sorts on its own after a minute", async ({
