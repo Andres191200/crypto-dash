@@ -10,6 +10,7 @@ colors:
   fog-gray: "#8a93a6"
   signal-mint: "#3dd68c"
   signal-coral: "#ff6370"
+  featured-orchid: "#e879f9"
 typography:
   display:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
@@ -86,10 +87,11 @@ components:
     padding: "24px"
   featured-badge:
     backgroundColor: "{colors.lifted-slate}"
-    textColor: "{colors.paper-white}"
+    textColor: "{colors.featured-orchid}"
     typography: "{typography.label-strong}"
     rounded: "{rounded.full}"
-    padding: "2px 10px"
+    padding: "0 8px"
+    border: "2px linear-gradient(90deg, #ff4d4d, #ffd84d, #4dff88, #4da6ff, #b84dff)"
   connection-badge-live:
     backgroundColor: "#3dd68c1a"
     textColor: "{colors.signal-mint}"
@@ -162,7 +164,7 @@ The one confirmed visual rejection is the dense table. The dashboard must never 
 
 **Key Characteristics:**
 - Dark only. Depth comes from three tonal layers plus 1px hairline borders, never from shadows at rest.
-- Color is data: mint means up or Live, coral means down or Disconnected. Nothing else is chromatic.
+- Color is data: mint means up or Live, coral means down or Disconnected. The only other chroma is the Featured badge, which marks the one centrepiece.
 - Every number uses tabular figures in a slot with a fixed line height, so live updates never shift the layout.
 - Absence is drawn as a dashed outline. Staleness is drawn as dimming.
 - One centrepiece (the Featured Card), then a quiet grid of equals.
@@ -175,6 +177,10 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 - **Signal Mint** (#3dd68c): a positive 24h Change, rising candles and the Live Connection Status badge (text, a 10% fill and a 30% border). It is the color of "good and current".
 - **Signal Coral** (#ff6370): a negative 24h Change, falling candles and the Disconnected badge (text, a 10% fill and a 30% border). It is the color of "falling or not trustworthy".
 
+### Accent
+- **Featured Orchid** (#e879f9): the Featured badge's text, and nothing else. Its contrast is 6.55:1 on Lifted Slate. In code it is `--color-featured`.
+- **Featured ring**: the Featured badge's static 2px border, a horizontal gradient from red #ff4d4d through yellow #ffd84d, green #4dff88 and blue #4da6ff to violet #b84dff. It is decorative, has no contrast requirement and never animates. In code it is the `featured-ring` utility.
+
 ### Neutral
 - **Midnight Ink** (#0b0d12): the page background and the browser theme color. In code it is `--color-background`.
 - **Graphite Panel** (#141821): the surface of every card, control and neutral badge. In code it is `--color-surface`.
@@ -184,7 +190,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 - **Fog Gray** (#8a93a6): stat labels, tickers, the USDT unit, placeholders, flat (0%) change, the chart's axis text and the icons in controls. It also serves as the hover and focus border color. Its contrast is 5.7:1 on Graphite Panel. In code it is `--color-muted`.
 
 ### Named Rules
-**The Chroma Is Data Rule.** Signal Mint and Signal Coral are the only chromatic colors, and they encode direction (up/down) or trust (Live/Disconnected). Never use them for buttons, links, emphasis or decoration.
+**The Chroma Is Data Rule.** Signal Mint and Signal Coral are the only chromatic colors, and they encode direction (up/down) or trust (Live/Disconnected). Never use them for buttons, links, emphasis or decoration. The one exception to "only" is the Featured badge (Featured Orchid and the Featured ring), which says why the centrepiece is there; no other element borrows its colors.
 
 **The Sign Travels With The Color Rule.** A 24h Change is always signed (+2.41%, −1.08%), so direction never depends on color alone.
 
@@ -251,7 +257,7 @@ Precise, not decorative: a button is a panel with a border, and its states only 
 - **Direction toggle:** the toolbar's sort-direction button uses the control style, with a fixed 128px width, a 16px arrow icon and a label such as "High to low". Hover shifts its border to Fog Gray. It is disabled (Fog Gray text) for the Default Order.
 
 ### Chips
-- **Featured badge:** a Lifted Slate pill with the Label Strong style, uppercase "FEATURED", followed by "Biggest 24h gain as of HH:MM". The 24h Change itself appears once, in the stats.
+- **Featured badge:** a Lifted Slate pill with the Label Strong style in Featured Orchid, uppercase "FEATURED", ringed by the static 2px Featured ring (drawn as a border-box gradient behind the padding-box fill, so the fill and pill shape stay), followed by "Biggest 24h gain as of HH:MM". The 24h Change itself appears once, in the stats.
 - **Connection Status badge:** a pill with a 6px dot in the current text color and a 0.75rem/500 label. Live uses Signal Mint text on a 10% fill with a 30% border. Disconnected uses the same treatment in Signal Coral. Connecting and Reconnecting are neutral: Graphite Panel with Fog Gray text. Colors ease over 200ms, and the label swaps instantly so it is never unreadable. A Fog Gray Label line under the header row (right-aligned from 640px) says what the badge alone cannot. While Disconnected: "Can’t reach the live feed. Showing prices from HH:MM. Retrying every 30 seconds." After 5s of first Connecting: "Still connecting to the live feed. Showing prices from HH:MM." The time is when the prices shown were current: the last live update, else the evaluation.
 
 ### Cards / Containers

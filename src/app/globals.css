@@ -11,6 +11,8 @@
   /* 24h Change direction. */
   --color-up: #3dd68c;
   --color-down: #ff6370;
+  /* The Featured badge's text: 6.55:1 on --color-surface-raised. */
+  --color-featured: #e879f9;
   /* A system face stands in should Geist ever be missing, never the
      browser's default serif. */
   --font-sans: var(--font-geist-sans, ui-sans-serif), ui-sans-serif, system-ui, sans-serif;
@@ -31,6 +33,18 @@
       opacity: 0.4;
     }
   }
+}
+
+/* The Featured badge's ring: a static 2px rainbow drawn as a second
+   background behind a transparent border, so the pill keeps its Lifted Slate
+   fill and its shape. Decorative, so it carries no contrast requirement. */
+@utility featured-ring {
+  border: 2px solid transparent;
+  background:
+    linear-gradient(var(--color-surface-raised), var(--color-surface-raised))
+      padding-box,
+    linear-gradient(90deg, #ff4d4d, #ffd84d, #4dff88, #4da6ff, #b84dff)
+      border-box;
 }
 
 :root {

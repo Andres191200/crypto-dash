@@ -7,6 +7,7 @@ import {
   QuoteAsset,
   Stat,
 } from "@/components/coin-card";
+import { FeaturedBadge } from "@/components/featured-badge";
 import { LocalTime } from "@/components/local-time";
 import type {
   CandleInterval,
@@ -55,9 +56,7 @@ export function FeaturedCard({
           {/* Why it is featured, and as of when, read as one line; the
               24h Change itself is in the stats below. */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="rounded-full bg-surface-raised px-2.5 py-0.5 text-xs font-semibold tracking-wide uppercase">
-              Featured
-            </span>
+            <FeaturedBadge />
             <p className="text-xs text-muted tabular-nums">
               Biggest 24h gain as of <LocalTime epochMs={featuredSince} />
             </p>
