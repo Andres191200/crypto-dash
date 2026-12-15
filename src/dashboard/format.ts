@@ -26,8 +26,11 @@ export function formatStats(stats: Stats24h): CoinStats {
   };
 }
 
-/** 24h Change, signed, with two decimals; what rounds to zero is flat. */
-function formatChange(
+/**
+ * A change in percent, such as the 24h Change or a Chart Range's, signed,
+ * with two decimals; what rounds to zero is flat.
+ */
+export function formatChange(
   percent: number,
 ): Pick<CoinStats, "change" | "direction"> {
   const rounded = Number(percent.toFixed(2));

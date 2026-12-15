@@ -1,7 +1,7 @@
 import {
   DEFAULT_CANDLE_INTERVAL,
-  isCandleInterval,
-  type CandleInterval,
+  isFeaturedCandleInterval,
+  type FeaturedCandleInterval,
 } from "@/dashboard/dashboard-model";
 
 /**
@@ -10,15 +10,17 @@ import {
  */
 export function readCandleInterval(params: {
   get(name: string): string | null;
-}): CandleInterval {
+}): FeaturedCandleInterval {
   const interval = params.get("interval");
-  return isCandleInterval(interval) ? interval : DEFAULT_CANDLE_INTERVAL;
+  return isFeaturedCandleInterval(interval)
+    ? interval
+    : DEFAULT_CANDLE_INTERVAL;
 }
 
 /** Writes `interval` into `params`, in place; other parameters are kept. */
 export function writeCandleInterval(
   params: URLSearchParams,
-  interval: CandleInterval,
+  interval: FeaturedCandleInterval,
 ): void {
   if (interval === DEFAULT_CANDLE_INTERVAL) params.delete("interval");
   else params.set("interval", interval);

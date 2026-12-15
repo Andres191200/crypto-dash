@@ -15,7 +15,7 @@ import {
 } from "@/dashboard/binance-message";
 import {
   DEFAULT_CANDLE_INTERVAL,
-  type CandleInterval,
+  type FeaturedCandleInterval,
 } from "@/dashboard/candle-interval";
 import type { Clock } from "@/dashboard/clock";
 import {
@@ -40,11 +40,12 @@ import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 export {
   CANDLE_INTERVAL_NAMES,
-  CANDLE_INTERVALS,
   CANDLES_IN_24_HOURS,
   DEFAULT_CANDLE_INTERVAL,
-  isCandleInterval,
+  FEATURED_CANDLE_INTERVALS,
+  isFeaturedCandleInterval,
   type CandleInterval,
+  type FeaturedCandleInterval,
 } from "@/dashboard/candle-interval";
 export type { Clock } from "@/dashboard/clock";
 export type { ConnectionStatus } from "@/dashboard/connection";
@@ -92,7 +93,7 @@ export type DashboardView = {
    * The Candle interval the visitor selected for the Featured Card's chart;
    * it is kept when the Featured Coin changes.
    */
-  candleInterval: CandleInterval;
+  candleInterval: FeaturedCandleInterval;
   grid: {
     /**
      * The Coin Cards of every Tracked Coin except the Featured Coin that
@@ -182,7 +183,7 @@ export type DashboardModel = {
    * Switch the Featured Card's Candle interval: the chart's Candle history
    * is replaced by the new interval's, and so is its live stream.
    */
-  setCandleInterval(interval: CandleInterval): void;
+  setCandleInterval(interval: FeaturedCandleInterval): void;
   /**
    * The Candle history asked for in `candleHistoryRequest` has arrived, or
    * failed (`null`). One no longer asked for is ignored. Fresh history to
@@ -235,7 +236,7 @@ export function createDashboardModel({
   /** The visitor's query, e.g. from a shared URL. */
   query?: GridQuery;
   /** The visitor's Candle interval, e.g. from a shared URL. */
-  candleInterval?: CandleInterval;
+  candleInterval?: FeaturedCandleInterval;
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {

@@ -2,9 +2,9 @@ import { describe, expect, test } from "vitest";
 import type { Candle } from "@/dashboard/binance-message";
 import {
   createDashboardModel,
-  type CandleInterval,
   type DashboardModel,
   type Evaluation,
+  type FeaturedCandleInterval,
 } from "@/dashboard/dashboard-model";
 import { trackedCoins } from "@/tracked-coins";
 
@@ -12,7 +12,7 @@ const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
 
 /** Each Candle interval, its length, and how many Candles make 24 hours. */
-const INTERVALS: [CandleInterval, number, number][] = [
+const INTERVALS: [FeaturedCandleInterval, number, number][] = [
   ["5m", 5 * MINUTE, 288],
   ["15m", 15 * MINUTE, 96],
   ["30m", 30 * MINUTE, 48],
@@ -92,7 +92,7 @@ const solFeatured: Evaluation = {
 
 function newDashboard(
   evaluation: Evaluation | null = solFeatured,
-  interval?: CandleInterval,
+  interval?: FeaturedCandleInterval,
 ) {
   return createDashboardModel({
     coins: trackedCoins,

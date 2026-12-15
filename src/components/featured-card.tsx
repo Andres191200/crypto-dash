@@ -13,7 +13,7 @@ import { FeaturedBadge } from "@/components/featured-badge";
 import { LocalTime } from "@/components/local-time";
 import { textLinkClassName } from "@/components/text-link";
 import type {
-  CandleInterval,
+  FeaturedCandleInterval,
   FeaturedCardView,
 } from "@/dashboard/dashboard-model";
 
@@ -29,8 +29,8 @@ export function FeaturedCard({
   onRetryChart,
 }: {
   card: FeaturedCardView;
-  candleInterval: CandleInterval;
-  onCandleIntervalChange: (interval: CandleInterval) => void;
+  candleInterval: FeaturedCandleInterval;
+  onCandleIntervalChange: (interval: FeaturedCandleInterval) => void;
   /** Asks again for a Candle history that could not be loaded. */
   onRetryChart: () => void;
 }) {
@@ -138,6 +138,7 @@ export function FeaturedCard({
           <CandleChart
             key={`${coin.ticker}-${candleInterval}`}
             coinName={coin.name}
+            span="24 hours"
             interval={candleInterval}
             candles={chart.candles}
           />
