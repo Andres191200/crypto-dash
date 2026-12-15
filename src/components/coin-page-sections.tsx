@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ComponentProps, ReactNode } from "react";
 import { CHART_RANGE_SPECS, type ChartRange } from "@/coin-page/chart-range";
 import type { CoinPageView } from "@/coin-page/coin-page-model";
 import { CandleChart, ChartPlaceholder } from "@/components/candle-chart";
@@ -218,56 +219,33 @@ function CoinHeader({
 function DayStats({ data }: { data: CoinPageView["stats"] }) {
   const stats = data.state === "present" ? data.stats : null;
   return (
-    <section
-      aria-labelledby="day-stats-heading"
-      className="rounded-xl border border-border bg-surface p-5 sm:p-6"
-    >
-      <h2 id="day-stats-heading" className="text-sm font-medium text-muted">
-        24-hour stats
-      </h2>
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums sm:grid-cols-3 lg:grid-cols-5">
-        <Stat
-          label="Price"
-          data={data}
-          skeleton="w-24"
-          valueClassName="h-5 leading-5 font-medium whitespace-nowrap"
-        >
-          {stats?.price} <QuoteAsset />
-        </Stat>
-        <Stat
-          label="24h Change"
-          data={data}
-          skeleton="w-14"
-          valueClassName={`h-5 leading-5 font-medium whitespace-nowrap ${changeClassName(data)}`}
-        >
-          {stats?.change}
-        </Stat>
-        <Stat
-          label="24h High"
-          data={data}
-          skeleton="w-20"
-          valueClassName="h-5 leading-5 whitespace-nowrap"
-        >
-          {stats?.high}
-        </Stat>
-        <Stat
-          label="24h Low"
-          data={data}
-          skeleton="w-20"
-          valueClassName="h-5 leading-5 whitespace-nowrap"
-        >
-          {stats?.low}
-        </Stat>
-        <Stat
-          label="24h Volume"
-          data={data}
-          skeleton="w-20"
-          valueClassName="h-5 leading-5 whitespace-nowrap"
-        >
-          {stats?.volume} <QuoteAsset />
-        </Stat>
-      </dl>
-    </section>
+    <StatsPanel headingId="day-stats-heading" heading="24-hour stats">
+      <PanelStat
+        label="Price"
+        data={data}
+        skeleton="w-24"
+        valueClassName="font-medium"
+      >
+        {stats?.price} <QuoteAsset />
+      </PanelStat>
+      <PanelStat
+        label="24h Change"
+        data={data}
+        skeleton="w-14"
+        valueClassName={`font-medium ${changeClassName(data)}`}
+      >
+        {stats?.change}
+      </PanelStat>
+      <PanelStat label="24h High" data={data} skeleton="w-20">
+        {stats?.high}
+      </PanelStat>
+      <PanelStat label="24h Low" data={data} skeleton="w-20">
+        {stats?.low}
+      </PanelStat>
+      <PanelStat label="24h Volume" data={data} skeleton="w-20">
+        {stats?.volume} <QuoteAsset />
+      </PanelStat>
+    </StatsPanel>
   );
 }
 
@@ -282,39 +260,67 @@ function RangeStatsPanel({
 }) {
   const stats = data.state === "present" ? data.stats : null;
   return (
+    <StatsPanel headingId="range-stats-heading" heading={`${label} stats`}>
+      <PanelStat
+        label={`${label} Change`}
+        data={data}
+        skeleton="w-14"
+        valueClassName={`font-medium ${changeClassName(data)}`}
+      >
+        {stats?.change}
+      </PanelStat>
+      <PanelStat label={`${label} High`} data={data} skeleton="w-20">
+        {stats?.high}
+      </PanelStat>
+      <PanelStat label={`${label} Low`} data={data} skeleton="w-20">
+        {stats?.low}
+      </PanelStat>
+    </StatsPanel>
+  );
+}
+
+/**
+ * A panel of the Coin Page's stats under its heading, in a grid of 2, 3
+ * and then 5 columns.
+ */
+function StatsPanel({
+  headingId,
+  heading,
+  children,
+}: {
+  headingId: string;
+  heading: string;
+  children: ReactNode;
+}) {
+  return (
     <section
-      aria-labelledby="range-stats-heading"
+      aria-labelledby={headingId}
       className="rounded-xl border border-border bg-surface p-5 sm:p-6"
     >
-      <h2 id="range-stats-heading" className="text-sm font-medium text-muted">
-        {label} stats
+      <h2 id={headingId} className="text-sm font-medium text-muted">
+        {heading}
       </h2>
       <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums sm:grid-cols-3 lg:grid-cols-5">
-        <Stat
-          label={`${label} Change`}
-          data={data}
-          skeleton="w-14"
-          valueClassName={`h-5 leading-5 font-medium whitespace-nowrap ${changeClassName(data)}`}
-        >
-          {stats?.change}
-        </Stat>
-        <Stat
-          label={`${label} High`}
-          data={data}
-          skeleton="w-20"
-          valueClassName="h-5 leading-5 whitespace-nowrap"
-        >
-          {stats?.high}
-        </Stat>
-        <Stat
-          label={`${label} Low`}
-          data={data}
-          skeleton="w-20"
-          valueClassName="h-5 leading-5 whitespace-nowrap"
-        >
-          {stats?.low}
-        </Stat>
+        {children}
       </dl>
     </section>
+  );
+}
+
+/**
+ * One stat in a `StatsPanel`, on a single line of fixed height;
+ * `valueClassName` adds to its value's look, e.g. its weight.
+ */
+function PanelStat({
+  valueClassName = "",
+  ...stat
+}: Omit<ComponentProps<typeof Stat>, "valueClassName"> & {
+  valueClassName?: string;
+}) {
+  return (
+    <Stat
+      {...stat}
+      valueClassName={`h-5 leading-5 whitespace-nowrap ${valueClassName}`}
+    />
   );
 }
