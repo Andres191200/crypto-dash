@@ -106,6 +106,49 @@ test("the Featured Card shows the Featured badge, its 24h Change, when it was th
   await context.close();
 });
 
+test("the Featured badge is a Lifted Slate pill in the Featured colour, ringed by a static 2px rainbow border", async ({
+  page,
+  fakeBinance,
+}) => {
+  fakeBinance.setTickers(solLeads);
+  await page.goto("/");
+
+  const badge = featuredCard(page).getByText("Featured", { exact: true });
+  await expect(badge).toBeVisible();
+  const style = await badge.evaluate((element) => {
+    const computed = getComputedStyle(element);
+    return {
+      color: computed.color,
+      textTransform: computed.textTransform,
+      fontWeight: computed.fontWeight,
+      fontSize: computed.fontSize,
+      borderWidth: computed.borderTopWidth,
+      borderRadius: computed.borderTopLeftRadius,
+      backgroundImage: computed.backgroundImage,
+      backgroundClip: computed.backgroundClip,
+      animationName: computed.animationName,
+    };
+  });
+
+  // #e879f9 text: 6.55:1 on the #1c212c fill, AA for small text.
+  expect(style.color).toBe("rgb(232, 121, 249)");
+  expect(style.textTransform).toBe("uppercase");
+  expect(style.fontWeight).toBe("600");
+  expect(style.fontSize).toBe("12px");
+  expect(style.borderWidth).toBe("2px");
+  // Still a full pill.
+  expect(parseFloat(style.borderRadius)).toBeGreaterThan(1000);
+  // The fill (Lifted Slate) is painted inside the padding box; the gradient
+  // shows only through the transparent border.
+  expect(style.backgroundImage).toBe(
+    "linear-gradient(rgb(28, 33, 44), rgb(28, 33, 44)), " +
+      "linear-gradient(90deg, rgb(255, 77, 77), rgb(255, 216, 77), rgb(77, 255, 136), rgb(77, 166, 255), rgb(184, 77, 255))",
+  );
+  expect(style.backgroundClip).toBe("padding-box, border-box");
+  // The border is static.
+  expect(style.animationName).toBe("none");
+});
+
 test("a red day renders no Featured Card, says why, and shows all 16 Coin Cards", async ({
   page,
   fakeBinance,
