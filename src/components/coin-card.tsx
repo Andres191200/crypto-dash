@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { coinPagePath } from "@/coin-page/coin-page-address";
 import { Skeleton } from "@/components/skeleton";
 import type { CardData, CoinCardView, CoinStats } from "@/dashboard/dashboard-model";
 import { QUOTE_ASSET, type TrackedCoin } from "@/tracked-coins";
@@ -27,16 +29,23 @@ export function changeClassName(data: CardData): string {
   return data.state === "present" ? changeColor[data.stats.direction] : "";
 }
 
-/** The compact card showing one Tracked Coin's 24-hour stats. */
+/**
+ * The compact card showing one Tracked Coin's 24-hour stats. The whole card
+ * links to the coin's Coin Page: its heading is the link, stretched over
+ * the card, so the link's name is the coin's rather than every stat's.
+ * Hover and keyboard focus shift the card's border to Fog Gray, and focus
+ * adds the soft ring, as on the controls.
+ */
 export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
   const stats = data.state === "present" ? data.stats : null;
 
   return (
-    <article className="flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4">
+    <article className="relative flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4 has-[a:hover]:border-muted has-[a:focus-visible]:border-muted has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-muted/30">
       <div className="flex items-center gap-3">
         <CoinLogo coin={coin} className="size-8" />
         <CoinHeading
           coin={coin}
+          href={coinPagePath(coin.ticker)}
           className="flex min-w-0 flex-1 items-baseline gap-2"
           nameClassName="truncate font-medium"
           tickerClassName="ml-auto font-mono text-xs text-muted"
@@ -118,23 +127,44 @@ export function CoinLogo({
   );
 }
 
-/** A card's heading: the coin's name and ticker, e.g. "Solana SOL". */
+/**
+ * A card's or page's heading: the coin's name and ticker, e.g. "Solana
+ * SOL". With `href` the heading is a link stretched over its nearest
+ * positioned ancestor, such as its card.
+ */
 export function CoinHeading({
   coin,
+  level = 2,
+  href,
   className,
   nameClassName,
   tickerClassName,
 }: {
   coin: TrackedCoin;
+  /** The heading's level: 2 on a card, 1 on the coin's own page. */
+  level?: 1 | 2;
+  href?: string;
   className: string;
   nameClassName: string;
   tickerClassName: string;
 }) {
-  return (
-    <h2 className={className}>
+  const Heading = level === 1 ? "h1" : "h2";
+  const content = (
+    <>
       <span className={nameClassName}>{coin.name}</span>{" "}
       <span className={tickerClassName}>{coin.ticker}</span>
-    </h2>
+    </>
+  );
+  if (!href) return <Heading className={className}>{content}</Heading>;
+  return (
+    <Heading className="flex min-w-0 flex-1">
+      <Link
+        href={href}
+        className={`${className} after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none`}
+      >
+        {content}
+      </Link>
+    </Heading>
   );
 }
 
