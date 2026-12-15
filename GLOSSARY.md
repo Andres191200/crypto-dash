@@ -50,6 +50,16 @@ _Avoid_: Top gainer, top performer, highlighted coin, hero coin
 The full-width card at the top of the dashboard presenting the Featured Coin with a Candle chart; it takes the place of that coin's Coin Card, so the Featured Coin never appears twice.
 _Avoid_: Hero, banner, big card
 
+## Coin Page
+
+**Coin Page**:
+The page of one Tracked Coin, at its own address, presenting only that coin's market data, with a Candle chart over a chosen Chart Range.
+_Avoid_: Coin view, coin detail, detail page
+
+**Chart Range**:
+The span of time a Coin Page's Candle chart covers (1D, 7D, 1M or 1Y), each drawn with its own fixed Candle interval.
+_Avoid_: Period, timeframe, interval (which is one Candle's length)
+
 ## Connection
 
 **Connection Status**:
