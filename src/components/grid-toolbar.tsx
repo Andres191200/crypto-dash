@@ -1,4 +1,5 @@
 import { controlClassName } from "@/components/control";
+import { SearchIcon } from "@/components/search-icon";
 import { SortSelect } from "@/components/sort-select";
 import type { GridQuery } from "@/dashboard/dashboard-model";
 import { naturalDirection } from "@/dashboard/grid-query-url";
@@ -41,18 +42,7 @@ export function GridToolbar({
     >
       {/* The search takes whatever width the sort controls leave. */}
       <div className="relative w-full sm:w-auto sm:min-w-0 sm:flex-1">
-        <svg
-          aria-hidden
-          viewBox="0 0 20 20"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted"
-        >
-          <circle cx="8.5" cy="8.5" r="5.75" />
-          <path d="m13 13 4 4" />
-        </svg>
+        <SearchIcon />
         <input
           type="search"
           aria-label="Search coins"

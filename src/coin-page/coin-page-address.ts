@@ -1,8 +1,20 @@
+import { writeChartRange, type ChartRange } from "@/coin-page/chart-range";
 import { trackedCoins, type Ticker, type TrackedCoin } from "@/tracked-coins";
 
 /** A Coin Page's canonical address, e.g. `/coins/sol`. */
 export function coinPagePath(ticker: Ticker): `/coins/${string}` {
   return `/coins/${ticker.toLowerCase()}`;
+}
+
+/**
+ * A Coin Page's address at a Chart Range, e.g. `/coins/eth?range=7d`, so
+ * moving between coins keeps the visitor's Chart Range.
+ */
+export function coinPageHref(ticker: Ticker, range: ChartRange): string {
+  const params = new URLSearchParams();
+  writeChartRange(params, range);
+  const query = params.toString();
+  return query ? `${coinPagePath(ticker)}?${query}` : coinPagePath(ticker);
 }
 
 /**

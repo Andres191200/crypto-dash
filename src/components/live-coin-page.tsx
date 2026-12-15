@@ -8,7 +8,7 @@ import type {
 import { useChartRange } from "@/coin-page/use-chart-range";
 import { useLiveCoinPage } from "@/coin-page/use-live-coin-page";
 import {
-  BackToDashboard,
+  CoinPageNavigation,
   CoinPageSections,
 } from "@/components/coin-page-sections";
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -59,7 +59,9 @@ export function LiveCoinPage({
       <DashboardLayout
         connection={view.connection}
         pricesAsOf={view.pricesAsOf}
-        page={{ navigation: <BackToDashboard /> }}
+        page={{
+          navigation: <CoinPageNavigation coin={coin} chartRange={chartRange} />,
+        }}
       >
         <CoinPageSections
           view={view}

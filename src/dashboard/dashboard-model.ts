@@ -62,6 +62,7 @@ export {
 } from "@/dashboard/format";
 export {
   defaultGridQuery,
+  matches,
   sameGridQuery,
   type GridQuery,
   type SortCriterion,
@@ -287,7 +288,7 @@ export function createDashboardModel({
     const query = grid.query();
     const cards = grid
       .coins()
-      .filter((coin) => coin !== featured && matches(coin, query))
+      .filter((coin) => coin !== featured && matches(coin, query.search))
       .map(cardView);
     const status = connection.status();
     return {

@@ -17,6 +17,7 @@ export function Dropdown({
   trigger,
   listId,
   labelledBy,
+  emptyMessage = null,
   children,
   className = "",
 }: {
@@ -27,6 +28,8 @@ export function Dropdown({
   listId: string;
   /** The id of the element naming the list, e.g. the trigger's label. */
   labelledBy: string;
+  /** What the panel says when the list has no options, e.g. "No coins match". */
+  emptyMessage?: string | null;
   children: ReactNode;
   /** Layout classes from the parent, e.g. its width. */
   className?: string;
@@ -44,9 +47,23 @@ export function Dropdown({
             : "invisible scale-95 opacity-0 duration-150 motion-reduce:scale-100"
         }`}
       >
-        <ul role="listbox" id={listId} aria-labelledby={labelledBy}>
+        {/* A long list scrolls inside the panel rather than past the page. */}
+        <ul
+          role="listbox"
+          id={listId}
+          aria-labelledby={labelledBy}
+          className="max-h-[min(24rem,60dvh)] overflow-y-auto overscroll-contain"
+        >
           {children}
         </ul>
+        {/* Always rendered, so the message is announced when it appears. */}
+        <div role="status">
+          {emptyMessage && (
+            <p className="flex h-9 items-center rounded-lg border border-dashed border-border px-3 text-base text-muted pointer-coarse:h-11 sm:text-sm">
+              {emptyMessage}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -80,7 +97,9 @@ export function DropdownItem({
       aria-selected={selected}
       onClick={onSelect}
       onPointerMove={active ? undefined : onHighlight}
-      className={`flex h-9 cursor-pointer items-center gap-3 rounded-lg px-3 text-base whitespace-nowrap select-none pointer-coarse:h-11 sm:text-sm ${
+      // At least 36px (44px under a coarse pointer), taller for content of
+      // more than one line.
+      className={`flex min-h-9 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 text-base whitespace-nowrap select-none pointer-coarse:min-h-11 sm:text-sm ${
         active ? "bg-surface-raised" : ""
       }`}
     >
