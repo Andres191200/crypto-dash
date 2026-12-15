@@ -70,20 +70,24 @@ export function Dropdown({
 }
 
 /**
- * One option in a `Dropdown`, showing whatever it is given. The selected
- * option carries a check mark; the active one (where the keyboard or the
- * pointer is) is lifted to the raised tone.
+ * One option in a `Dropdown`, showing whatever it is given. The current
+ * value's option carries a check mark. The active one, where the keyboard
+ * or the pointer is, is lifted to the raised tone and is the selected
+ * option to assistive technology, as the WAI-ARIA combobox patterns have
+ * it: the trigger points at it with `aria-activedescendant`.
  */
 export function DropdownItem({
   id,
-  selected,
+  current,
   active,
   onSelect,
   onHighlight,
   children,
 }: {
   id: string;
-  selected: boolean;
+  /** Whether the option is the current value, e.g. the sort criterion. */
+  current: boolean;
+  /** Whether the keyboard or the pointer is on the option. */
   active: boolean;
   onSelect: () => void;
   /** The pointer moved onto the option. */
@@ -94,7 +98,7 @@ export function DropdownItem({
     <li
       id={id}
       role="option"
-      aria-selected={selected}
+      aria-selected={active}
       onClick={onSelect}
       onPointerMove={active ? undefined : onHighlight}
       // At least 36px (44px under a coarse pointer), taller for content of
@@ -112,7 +116,7 @@ export function DropdownItem({
         strokeWidth="1.75"
         strokeLinecap="round"
         strokeLinejoin="round"
-        className={`size-4 shrink-0 text-muted ${selected ? "" : "invisible"}`}
+        className={`size-4 shrink-0 text-muted ${current ? "" : "invisible"}`}
       >
         <path d="m4.5 10.5 3.5 3.5 7.5-8" />
       </svg>

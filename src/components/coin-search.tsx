@@ -126,7 +126,7 @@ export function CoinSearch({
         <DropdownItem
           key={result.coin.ticker}
           id={optionId(id, index)}
-          selected={result.current}
+          current={result.current}
           active={index === active}
           onSelect={() => send({ type: "pick", index })}
           onHighlight={() => send({ type: "highlight", index })}

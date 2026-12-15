@@ -144,7 +144,7 @@ export function SortSelect({
         <DropdownItem
           key={criterion.value}
           id={optionId(index)}
-          selected={index === selectedIndex}
+          current={index === selectedIndex}
           active={index === active}
           onSelect={() => pick(index)}
           onHighlight={() => setActive(index)}
