@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { CoinGrid } from "@/components/coin-grid";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { PageLayout } from "@/components/page-layout";
 import { LiveDashboard } from "@/components/live-dashboard";
 import { binanceWsUrl, e2eHooksEnabled } from "@/config";
 import { loadEvaluation } from "@/server/evaluation";
@@ -11,7 +11,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <DashboardLayout
+        <PageLayout
           connection={{
             status: "connecting",
             dimmed: true,
@@ -28,7 +28,7 @@ export default function DashboardPage() {
               emptyMessage: null,
             }}
           />
-        </DashboardLayout>
+        </PageLayout>
       }
     >
       <RequestTimeDashboard />

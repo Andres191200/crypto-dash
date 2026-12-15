@@ -6,10 +6,11 @@ import { textLinkClassName } from "@/components/text-link";
 import type { ConnectionView } from "@/dashboard/connection";
 
 /**
- * The page frame: a header with the title, the Connection Status badge
- * and, while the feed is Disconnected or slow to connect, a note saying so
- * and how old the prices are, and the cards. Whenever the status is not Live the cards' data is dimmed,
- * so stale numbers never pass as live. While the page is first Connecting
+ * The frame of the dashboard and of each Coin Page: a header with the
+ * title, the Connection Status badge and, while the feed is Disconnected or
+ * slow to connect, a note saying so and how old the prices are, and the
+ * cards. Whenever the status is not Live the cards' data is dimmed, so
+ * stale numbers never pass as live. While the page is first Connecting
  * the dim is lighter: the snapshot is honest about not being live yet, and
  * every load brightens gently to Live rather than flashing from half
  * opacity.
@@ -19,7 +20,7 @@ import type { ConnectionView } from "@/dashboard/connection";
  * `<h1>`, and its navigation sits above the cards, never dimmed, since it
  * is not data.
  */
-export function DashboardLayout({
+export function PageLayout({
   connection,
   pricesAsOf,
   page,

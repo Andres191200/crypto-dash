@@ -8,7 +8,7 @@ import {
   CoinPageNavigation,
   CoinPageSections,
 } from "@/components/coin-page-sections";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { PageLayout } from "@/components/page-layout";
 import { LiveCoinPage } from "@/components/live-coin-page";
 import { binanceWsUrl, e2eHooksEnabled } from "@/config";
 import { loadCandleHistory, loadEvaluation } from "@/server/evaluation";
@@ -60,7 +60,7 @@ export default async function CoinPage({
   return (
     <Suspense
       fallback={
-        <DashboardLayout
+        <PageLayout
           connection={{
             status: "connecting",
             dimmed: true,
@@ -72,7 +72,7 @@ export default async function CoinPage({
           }}
         >
           <CoinPageSections view={loading} />
-        </DashboardLayout>
+        </PageLayout>
       }
     >
       <RequestTimeCoinPage coin={coin} searchParams={searchParams} />

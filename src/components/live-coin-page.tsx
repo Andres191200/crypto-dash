@@ -8,7 +8,7 @@ import {
   CoinPageNavigation,
   CoinPageSections,
 } from "@/components/coin-page-sections";
-import { DashboardLayout } from "@/components/dashboard-layout";
+import { PageLayout } from "@/components/page-layout";
 import { ReconnectingToast } from "@/components/reconnecting-toast";
 import { useEvaluationRefresh } from "@/dashboard/use-evaluation-refresh";
 import { trackedCoins, type Ticker } from "@/tracked-coins";
@@ -53,7 +53,7 @@ export function LiveCoinPage({
   useEvaluationRefresh();
   return (
     <>
-      <DashboardLayout
+      <PageLayout
         connection={view.connection}
         pricesAsOf={view.pricesAsOf}
         page={{
@@ -66,7 +66,7 @@ export function LiveCoinPage({
           onChartRangeChange={setChartRange}
           onRetryChart={retryCandleHistory}
         />
-      </DashboardLayout>
+      </PageLayout>
       <ReconnectingToast
         reconnecting={view.connection.status === "reconnecting"}
       />
