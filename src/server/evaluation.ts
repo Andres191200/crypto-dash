@@ -146,7 +146,10 @@ async function evaluateMarket(restUrl: string): Promise<MarketEvaluation> {
  * a Candle interval, e.g. the Featured Card's 24 hours at 5m, or a Coin
  * Page's Chart Range.
  */
-export type CandleSpan = { interval: CandleInterval; candles: number };
+export type CandleHistoryLength = {
+  interval: CandleInterval;
+  candles: number;
+};
 
 /**
  * How long a Candle history is cached, by its Candle interval, in seconds:
@@ -168,15 +171,15 @@ const CANDLE_HISTORY_LIFE: Record<
 };
 
 /**
- * The Candle history loader: a Symbol's last Candles over a span, for the
- * browser, which never asks Binance itself. Each coin and span is cached
- * and shared by every visitor, for a time that suits its Candle interval
- * (see `CANDLE_HISTORY_LIFE`). It never throws: on failure it returns
+ * The Candle history loader: a Symbol's last Candles at an interval, for
+ * the browser, which never asks Binance itself. Each coin, interval and
+ * Candle count is cached and shared by every visitor, for a time that
+ * suits its Candle interval (see `CANDLE_HISTORY_LIFE`). It never throws: on failure it returns
  * `null`, which is not cached, so the next request tries Binance again.
  */
 export async function loadCandleHistory(
   symbol: CoinSymbol,
-  { interval, candles }: CandleSpan,
+  { interval, candles }: CandleHistoryLength,
 ): Promise<Candle[] | null> {
   try {
     return await cachedCandleHistory(

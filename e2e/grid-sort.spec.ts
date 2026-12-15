@@ -49,6 +49,16 @@ async function pickSort(page: Page, criterion: string) {
   await sortCriteria(page).getByRole("option", { name: criterion }).click();
 }
 
+/**
+ * The check mark on a sort criterion, e.g. "Name", which marks the current
+ * one whichever option the keyboard is on.
+ */
+function checkMark(page: Page, criterion: string) {
+  return sortCriteria(page)
+    .getByRole("option", { name: criterion })
+    .locator(":scope > svg");
+}
+
 function directionToggle(page: Page) {
   return page.getByRole("button", { name: /^Sort direction/ });
 }
@@ -151,18 +161,30 @@ test("the sort dropdown works with the keyboard", async ({
 }) => {
   await openDashboard(page, fakeBinance);
   const select = sortSelect(page);
+  // The selected option is the one the keyboard is on, as the select-only
+  // combobox pattern has it.
   const selected = sortCriteria(page).getByRole("option", { selected: true });
 
-  // ↓ opens it, with the selected criterion marked.
+  // ↓ opens it on the current criterion, which carries the check mark.
   await select.focus();
   await page.keyboard.press("ArrowDown");
   await expect(sortCriteria(page)).toBeVisible();
   await expect(select).toHaveAttribute("aria-expanded", "true");
   await expect(selected).toHaveText("Default Order");
+  await expect(checkMark(page, "Default Order")).toBeVisible();
 
-  // ↓ moves to the next criterion and Enter picks it, in its natural
+  // ↓ moves to the next criterion, which becomes the selected option while
+  // the check mark stays on the current one; Enter picks it, in its natural
   // direction.
   await page.keyboard.press("ArrowDown");
+  await expect(selected).toHaveText("24h Change");
+  await expect(selected).toHaveCount(1);
+  await expect(select).toHaveAttribute(
+    "aria-activedescendant",
+    (await selected.getAttribute("id"))!,
+  );
+  await expect(checkMark(page, "Default Order")).toBeVisible();
+  await expect(checkMark(page, "24h Change")).toBeHidden();
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\?sort=change&dir=desc$/);
@@ -177,6 +199,7 @@ test("the sort dropdown works with the keyboard", async ({
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowUp");
+  await expect(selected).toHaveText("Name");
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\?sort=name&dir=asc$/);

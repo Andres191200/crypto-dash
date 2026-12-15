@@ -45,6 +45,14 @@ test("a ticker that isn't a Tracked Coin's is not found", async ({ page }) => {
   expect(response?.status()).toBe(404);
 });
 
+test("an address whose ticker is not valid percent-encoding is not found", async ({
+  request,
+}) => {
+  const response = await request.get("/coins/%E0");
+
+  expect(response.status()).toBe(404);
+});
+
 test("a Coin Page has its own title and description, and shows the coin's live 24-hour stats", async ({
   page,
   fakeBinance,

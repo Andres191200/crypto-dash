@@ -2,8 +2,8 @@
  * The dashboard model: the deep module that holds all product logic, and
  * the seam it is tested through. Its parts live in focused modules beside
  * it (Connection Status, the grid's search and sort, the Featured Coin and
- * its Candle chart, formatting); everything a caller needs is exported
- * from here.
+ * its Candle chart, formatting), some shared with the Coin Page model;
+ * everything a caller needs is exported from here.
  */
 import {
   candleStream,
@@ -17,18 +17,19 @@ import {
   DEFAULT_CANDLE_INTERVAL,
   type FeaturedCandleInterval,
 } from "@/dashboard/candle-interval";
-import type { Clock } from "@/dashboard/clock";
+import type { CandleChartView } from "@/dashboard/candle-window";
+import { createMissingDeadline, type CardData } from "@/dashboard/card-data";
+import { earliest, type Clock } from "@/dashboard/clock";
 import {
   createConnection,
-  type ConnectionStatus,
+  type ConnectionView,
   type SocketRequest,
 } from "@/dashboard/connection";
 import {
   createFeaturedChart,
-  type CandleChartView,
   type CandleHistoryRequest,
 } from "@/dashboard/featured-chart";
-import { formatStats, type CoinStats } from "@/dashboard/format";
+import { isNewerEvaluation, type Evaluation } from "@/dashboard/featured-coin";
 import {
   createGridOrder,
   defaultGridQuery,
@@ -36,7 +37,8 @@ import {
   matches,
   type GridQuery,
 } from "@/dashboard/grid";
-import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
+import { createViewStore } from "@/dashboard/view-store";
+import type { CoinSymbol, TrackedCoin } from "@/tracked-coins";
 
 export {
   CANDLE_INTERVAL_NAMES,
@@ -47,13 +49,18 @@ export {
   type CandleInterval,
   type FeaturedCandleInterval,
 } from "@/dashboard/candle-interval";
+export type { CandleChartView } from "@/dashboard/candle-window";
+export type { CardData } from "@/dashboard/card-data";
 export type { Clock } from "@/dashboard/clock";
-export type { ConnectionStatus } from "@/dashboard/connection";
 export type {
-  CandleChartView,
-  CandleHistoryRequest,
-} from "@/dashboard/featured-chart";
-export { selectFeaturedCoin } from "@/dashboard/featured-coin";
+  ConnectionStatus,
+  ConnectionView,
+} from "@/dashboard/connection";
+export type { CandleHistoryRequest } from "@/dashboard/featured-chart";
+export {
+  selectFeaturedCoin,
+  type Evaluation,
+} from "@/dashboard/featured-coin";
 export {
   formatPrice,
   formatPriceWith,
@@ -62,21 +69,11 @@ export {
 } from "@/dashboard/format";
 export {
   defaultGridQuery,
-  matches,
   sameGridQuery,
   type GridQuery,
   type SortCriterion,
   type SortDirection,
 } from "@/dashboard/grid";
-
-/**
- * A Coin Card's data: `loading` until its first message arrives, `missing`
- * once it has waited too long, `present` as soon as data arrives.
- */
-export type CardData =
-  | { state: "loading" }
-  | { state: "missing" }
-  | { state: "present"; stats: CoinStats };
 
 export type CoinCardView = { coin: TrackedCoin; data: CardData };
 
@@ -114,12 +111,7 @@ export type DashboardView = {
    * else the evaluation's; `null` before any data.
    */
   pricesAsOf: number | null;
-  connection: {
-    status: ConnectionStatus;
-    dimmed: boolean;
-    /** Whether the first connection has been Connecting for too long. */
-    stillConnecting: boolean;
-  };
+  connection: ConnectionView;
   /**
    * The market stream socket the transport should hold: while it is
    * `null`, none, until the next reconnect is due; a new `attempt` means
@@ -137,26 +129,6 @@ export type DashboardView = {
    * fill a gap in the chart shown; `null` when the chart needs none.
    */
   candleHistoryRequest: CandleHistoryRequest | null;
-};
-
-/**
- * The server's evaluation of the market: the Featured Coin it chose with
- * `selectFeaturedCoin`, when, and the 24h stats it chose from. Plain
- * data, so it crosses from the server to the browser as is.
- */
-export type Evaluation = {
-  /** The Featured Coin's ticker, or `null` when no coin was up. */
-  featured: Ticker | null;
-  /** When the server evaluated, epoch ms. */
-  evaluatedAt: number;
-  /** The 24h stats of each Symbol; a Symbol that failed is absent. */
-  stats: Partial<Record<CoinSymbol, Stats24h>>;
-  /**
-   * The Featured Coin's last 24 hours of 15m Candles, oldest first, the last
-   * one still open; `null` when there is no Featured Coin or its Candle
-   * history could not be loaded.
-   */
-  candles: readonly Candle[] | null;
 };
 
 /**
@@ -218,9 +190,6 @@ export type DashboardModel = {
   subscribe(listener: () => void): () => void;
 };
 
-/** How long a Coin Card waits for its first data before it is missing. */
-const MISSING_AFTER_MS = 15_000;
-
 export function createDashboardModel({
   coins,
   clock,
@@ -241,7 +210,7 @@ export function createDashboardModel({
   /** Told about each discarded message that could not be read. */
   logUnreadable?: (raw: string, reason: string) => void;
 }): DashboardModel {
-  const missingAt = clock.now() + MISSING_AFTER_MS;
+  const deadline = createMissingDeadline(clock);
   const statsStreams = coins.map((coin) => statsStream(coin.symbol));
   /** The latest 24h stats from the live @ticker stream, by Symbol. */
   const liveStats = new Map<CoinSymbol, Stats24h>();
@@ -249,7 +218,6 @@ export function createDashboardModel({
   let liveStatsAt: number | null = null;
   /** The latest evaluation; its 24h stats snapshot stands in for live data. */
   let latest = evaluation;
-  let waitedTooLong = false;
   const connection = createConnection(clock);
   const grid = createGridOrder({ coins, clock, query, statsOf });
   const chart = createFeaturedChart({
@@ -258,13 +226,8 @@ export function createDashboardModel({
     evaluationCandles: () => latest?.candles ?? null,
   });
   chart.restart();
-  let current = render();
-  const listeners = new Set<() => void>();
-
-  function changed() {
-    current = render();
-    for (const listener of listeners) listener();
-  }
+  const store = createViewStore(render);
+  const changed = store.changed;
 
   function featuredCoin(): TrackedCoin | undefined {
     return coins.find((coin) => coin.ticker === latest?.featured);
@@ -276,11 +239,7 @@ export function createDashboardModel({
   }
 
   function cardView(coin: TrackedCoin): CoinCardView {
-    const stats = statsOf(coin);
-    const data: CardData = stats
-      ? { state: "present", stats: formatStats(stats) }
-      : { state: waitedTooLong ? "missing" : "loading" };
-    return { coin, data };
+    return { coin, data: deadline.cardData(statsOf(coin)) };
   }
 
   function render(): DashboardView {
@@ -290,7 +249,6 @@ export function createDashboardModel({
       .coins()
       .filter((coin) => coin !== featured && matches(coin, query.search))
       .map(cardView);
-    const status = connection.status();
     return {
       featured:
         latest && featured
@@ -307,11 +265,7 @@ export function createDashboardModel({
       },
       evaluatedAt: latest?.evaluatedAt ?? null,
       pricesAsOf: liveStatsAt ?? latest?.evaluatedAt ?? null,
-      connection: {
-        status,
-        dimmed: status !== "live",
-        stillConnecting: connection.stillConnecting(),
-      },
+      connection: connection.view(),
       socket: connection.socket(),
       streams: [
         ...statsStreams,
@@ -344,8 +298,7 @@ export function createDashboardModel({
       }
     },
     evaluate(evaluation) {
-      if (!evaluation) return;
-      if (latest && evaluation.evaluatedAt <= latest.evaluatedAt) return;
+      if (!isNewerEvaluation(evaluation, latest)) return;
       const previous = featuredCoin();
       latest = evaluation;
       grid.noticeData();
@@ -374,30 +327,18 @@ export function createDashboardModel({
       if (connection.reconnectNow()) changed();
     },
     tick() {
-      let viewChanged = false;
-      if (!waitedTooLong && clock.now() >= missingAt) {
-        waitedTooLong = true;
-        viewChanged = true;
-      }
-      // Both run, whether or not the other changed anything.
-      if (connection.tick()) viewChanged = true;
-      if (grid.tick()) viewChanged = true;
-      if (viewChanged) changed();
+      // Each runs, whether or not another changed anything.
+      const ticks = [deadline.tick(), connection.tick(), grid.tick()];
+      if (ticks.includes(true)) changed();
     },
     nextTickAt() {
-      const due = [
-        waitedTooLong ? null : missingAt,
+      return earliest(
+        deadline.nextTickAt(),
         connection.nextTickAt(),
         grid.nextTickAt(),
-      ].filter((at) => at !== null);
-      return due.length > 0 ? Math.min(...due) : null;
+      );
     },
-    view() {
-      return current;
-    },
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    view: store.view,
+    subscribe: store.subscribe,
   };
 }

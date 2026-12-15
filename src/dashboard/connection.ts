@@ -1,4 +1,4 @@
-import type { Clock } from "@/dashboard/clock";
+import { earliest, type Clock } from "@/dashboard/clock";
 
 /**
  * Whether the dashboard is receiving live market data. Whenever it is not
@@ -11,6 +11,15 @@ export type ConnectionStatus =
   | "live"
   | "reconnecting"
   | "disconnected";
+
+/** The Connection Status as a page shows it. */
+export type ConnectionView = {
+  status: ConnectionStatus;
+  /** Whether data is dimmed, as it is whenever the feed is not Live. */
+  dimmed: boolean;
+  /** Whether the first connection has been Connecting for too long. */
+  stillConnecting: boolean;
+};
 
 /**
  * The market stream socket the transport should hold: while it is `null`,
@@ -45,9 +54,7 @@ const STILL_CONNECTING_AFTER_MS = 5_000;
  * the socket asked for changed.
  */
 export type Connection = {
-  status(): ConnectionStatus;
-  /** Whether the first connection has been Connecting for too long. */
-  stillConnecting(): boolean;
+  view(): ConnectionView;
   socket(): SocketRequest;
   /** The socket delivered a message, of any kind: it is not stalled. */
   heard(): void;
@@ -133,8 +140,11 @@ export function createConnection(clock: Clock): Connection {
   }
 
   return {
-    status: () => status,
-    stillConnecting: () => status === "connecting" && slow,
+    view: () => ({
+      status,
+      dimmed: status !== "live",
+      stillConnecting: status === "connecting" && slow,
+    }),
     socket: () => socket,
     heard() {
       lastHeardAt = clock.now();
@@ -182,15 +192,14 @@ export function createConnection(clock: Clock): Connection {
       return changed;
     },
     nextTickAt() {
-      const due = [
+      return earliest(
         socket === null ? null : lastHeardAt + STALLED_AFTER_MS,
         reconnectAt,
         stillTrying() ? droppedAt + DISCONNECTED_AFTER_MS : null,
         status === "connecting" && !slow
           ? droppedAt + STILL_CONNECTING_AFTER_MS
           : null,
-      ].filter((at) => at !== null);
-      return due.length > 0 ? Math.min(...due) : null;
+      );
     },
   };
 }

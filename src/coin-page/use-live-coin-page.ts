@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import type { ChartRange } from "@/coin-page/chart-range";
 import {
   createCoinPageModel,
   type Candle,
   type CandleHistoryRequest,
-  type ChartRange,
   type CoinPageView,
   type Evaluation,
 } from "@/coin-page/coin-page-model";

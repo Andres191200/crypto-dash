@@ -3,13 +3,14 @@ import type { ReactNode } from "react";
 import { ConnectionBadge } from "@/components/connection-badge";
 import { LocalTime } from "@/components/local-time";
 import { textLinkClassName } from "@/components/text-link";
-import type { DashboardView } from "@/dashboard/dashboard-model";
+import type { ConnectionView } from "@/dashboard/connection";
 
 /**
- * The page frame: a header with the title, the Connection Status badge
- * and, while the feed is Disconnected or slow to connect, a note saying so
- * and how old the prices are, and the cards. Whenever the status is not Live the cards' data is dimmed,
- * so stale numbers never pass as live. While the page is first Connecting
+ * The frame of the dashboard and of each Coin Page: a header with the
+ * title, the Connection Status badge and, while the feed is Disconnected or
+ * slow to connect, a note saying so and how old the prices are, and the
+ * cards. Whenever the status is not Live the cards' data is dimmed, so
+ * stale numbers never pass as live. While the page is first Connecting
  * the dim is lighter: the snapshot is honest about not being live yet, and
  * every load brightens gently to Live rather than flashing from half
  * opacity.
@@ -19,14 +20,15 @@ import type { DashboardView } from "@/dashboard/dashboard-model";
  * `<h1>`, and its navigation sits above the cards, never dimmed, since it
  * is not data.
  */
-export function DashboardLayout({
+export function PageLayout({
   connection,
   pricesAsOf,
   page,
   children,
 }: {
-  connection: DashboardView["connection"];
-  pricesAsOf: DashboardView["pricesAsOf"];
+  connection: ConnectionView;
+  /** When the prices shown were current, epoch ms; `null` before any data. */
+  pricesAsOf: number | null;
   page?: { navigation: ReactNode };
   children: ReactNode;
 }) {
@@ -77,7 +79,7 @@ export function DashboardLayout({
   );
 }
 
-function dim({ status, dimmed }: DashboardView["connection"]): string {
+function dim({ status, dimmed }: ConnectionView): string {
   if (!dimmed) return "";
   // 60% keeps the dimmed values above 4.5:1 on their cards.
   return status === "connecting" ? "opacity-75" : "opacity-60";
@@ -88,8 +90,8 @@ function dim({ status, dimmed }: DashboardView["connection"]): string {
  * would leave the visitor guessing; `null` when the badge says enough.
  */
 function connectionNote(
-  { status, stillConnecting }: DashboardView["connection"],
-  pricesAsOf: DashboardView["pricesAsOf"],
+  { status, stillConnecting }: ConnectionView,
+  pricesAsOf: number | null,
 ): ReactNode {
   const asOf = pricesAsOf !== null && (
     <>

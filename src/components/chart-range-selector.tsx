@@ -8,7 +8,7 @@ import { SegmentedControl } from "@/components/segmented-control";
 const options = CHART_RANGES.map((range) => ({
   value: range,
   label: CHART_RANGE_SPECS[range].label,
-  spoken: CHART_RANGE_SPECS[range].name,
+  spoken: CHART_RANGE_SPECS[range].spokenLabel,
 }));
 
 /**

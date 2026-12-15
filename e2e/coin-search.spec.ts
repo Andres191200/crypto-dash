@@ -74,16 +74,30 @@ test("the list marks the current coin, and the keyboard picks a coin", async ({
   await page.goto("/coins/sol");
   await fakeBinance.waitForStream("solusdt@ticker");
 
+  // The selected option is the one the keyboard is on, as the editable
+  // combobox pattern has it; the check mark marks the current coin.
+  const selected = results(page).getByRole("option", { selected: true });
+  const checkMark = (name: RegExp) =>
+    results(page).getByRole("option", { name }).locator(":scope > svg");
+
   const box = coinSearch(page);
   await box.focus();
   await page.keyboard.press("ArrowDown");
   await expect(results(page)).toBeVisible();
-  await expect(
-    results(page).getByRole("option", { selected: true }),
-  ).toContainText("Solana");
+  await expect(selected).toContainText("Solana");
+  await expect(checkMark(/Solana/)).toBeVisible();
 
-  // From SOL, down to XRP.
+  // From SOL, down to XRP, which becomes the selected option while the
+  // check mark stays on SOL.
   await page.keyboard.press("ArrowDown");
+  await expect(selected).toContainText("XRP");
+  await expect(selected).toHaveCount(1);
+  await expect(box).toHaveAttribute(
+    "aria-activedescendant",
+    (await selected.getAttribute("id"))!,
+  );
+  await expect(checkMark(/Solana/)).toBeVisible();
+  await expect(checkMark(/XRP/)).toBeHidden();
   await page.keyboard.press("Enter");
 
   await expect(page).toHaveURL(/\/coins\/xrp$/);
