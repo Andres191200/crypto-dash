@@ -15,50 +15,56 @@ export const DEFAULT_CHART_RANGE: ChartRange = "1d";
 
 /** How a Chart Range is drawn and named. */
 export type ChartRangeSpec = {
-  /** As the page labels it, e.g. "7D" (and "7D Change"). */
+  /** As the page labels it, e.g. "1M" (and "1M Change"). */
   label: string;
-  /** Spelled out, as a screen reader should say it, e.g. "7 days". */
-  name: string;
-  /** The time it covers, as it is read aloud, e.g. "7 days". */
-  span: string;
+  /** The label spelled out, as a screen reader should say it, e.g. "1 month". */
+  spokenLabel: string;
+  /**
+   * The time its Candle chart covers, as it is read aloud, e.g. "30 days".
+   */
+  duration: string;
   /** The fixed Candle interval it is drawn at. */
   interval: CandleInterval;
-  /** How many Candles of that interval it covers. */
+  /** How many Candles of that interval cover its duration. */
   candles: number;
 };
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/** The Candles of `interval` that cover `days` days. */
+function candlesCovering(days: number, interval: CandleInterval) {
+  return { interval, candles: (days * DAY_MS) / CANDLE_INTERVAL_MS[interval] };
+}
+
+/** Each Chart Range: 96, 168, 180 and 365 Candles. */
 export const CHART_RANGE_SPECS: Record<ChartRange, ChartRangeSpec> = {
   "1d": {
     label: "1D",
-    name: "1 day",
-    span: "24 hours",
-    interval: "15m",
-    candles: 96,
+    spokenLabel: "1 day",
+    duration: "24 hours",
+    ...candlesCovering(1, "15m"),
   },
   "7d": {
     label: "7D",
-    name: "7 days",
-    span: "7 days",
-    interval: "1h",
-    candles: 168,
+    spokenLabel: "7 days",
+    duration: "7 days",
+    ...candlesCovering(7, "1h"),
   },
   "1m": {
     label: "1M",
-    name: "1 month",
-    span: "30 days",
-    interval: "4h",
-    candles: 180,
+    spokenLabel: "1 month",
+    duration: "30 days",
+    ...candlesCovering(30, "4h"),
   },
   "1y": {
     label: "1Y",
-    name: "1 year",
-    span: "365 days",
-    interval: "1d",
-    candles: 365,
+    spokenLabel: "1 year",
+    duration: "365 days",
+    ...candlesCovering(365, "1d"),
   },
 };
 
-/** The span of time a Chart Range's chart keeps, in ms. */
+/** The time a Chart Range's chart keeps, in ms. */
 export function chartRangeWindowMs(range: ChartRange): number {
   const { interval, candles } = CHART_RANGE_SPECS[range];
   return candles * CANDLE_INTERVAL_MS[interval];

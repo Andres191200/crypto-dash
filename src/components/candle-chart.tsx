@@ -40,21 +40,21 @@ const colors = {
  * so it takes its place on first paint; the Candles are drawn once the page
  * hydrates.
  *
- * Its key should be the coin and the span (the Featured Card's interval, a
- * Coin Page's Chart Range): a new coin or span starts a new chart, fitted
- * to its Candles.
+ * Its key should be the coin and what sets the time it covers (the Featured
+ * Card's interval, a Coin Page's Chart Range): a new one starts a new
+ * chart, fitted to its Candles.
  */
 export function CandleChart({
   coinName,
-  span,
+  duration,
   interval,
   candles,
 }: {
   coinName: string;
   /** The time the chart covers, as it is read aloud, e.g. "24 hours". */
-  span: string;
+  duration: string;
   interval: CandleInterval;
-  /** The span's Candles, oldest first; the last one is current. */
+  /** The Candles over that time, oldest first; the last one is current. */
   candles: readonly Candle[];
 }) {
   const daily = interval === "1d";
@@ -86,12 +86,12 @@ export function CandleChart({
         // Daily Candles have no time of day worth showing.
         timeVisible: daily === false,
         tickMarkFormatter: tickMark,
-        // Resizing keeps the whole span in view rather than each Candle's
-        // width.
+        // Resizing keeps the whole time covered in view rather than each
+        // Candle's width.
         lockVisibleTimeRangeOnResize: true,
-        // The history starts where the span does, so there is nothing to
-        // scroll to before it; pinning the edge also keeps the first time
-        // label inside the axis rather than clipped.
+        // The history starts where the time covered does, so there is
+        // nothing to scroll to before it; pinning the edge also keeps the
+        // first time label inside the axis rather than clipped.
         fixLeftEdge: true,
         // Room after the live Candle, so a time label that falls on it is
         // drawn whole rather than clipped by the price scale.
@@ -102,7 +102,7 @@ export function CandleChart({
       // A vertical swipe or wheel over the chart scrolls the page, never
       // the chart: on a phone the chart is most of the screen, and it must
       // not trap the visitor on their way to the grid. Horizontal drags,
-      // horizontal wheel and pinch still explore the span.
+      // horizontal wheel and pinch still explore the time covered.
       handleScroll: { vertTouchDrag: false },
       handleScale: { mouseWheel: false },
     });
@@ -156,7 +156,7 @@ export function CandleChart({
   const current = candles.at(-1);
   return (
     <figure
-      aria-label={`${coinName} Candle chart, last ${span}, one Candle every ${CANDLE_INTERVAL_NAMES[interval]}`}
+      aria-label={`${coinName} Candle chart, last ${duration}, one Candle every ${CANDLE_INTERVAL_NAMES[interval]}`}
       data-candle-count={candles.length}
       className="relative min-h-64 flex-1"
     >

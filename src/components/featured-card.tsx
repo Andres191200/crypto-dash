@@ -138,7 +138,7 @@ export function FeaturedCard({
           <CandleChart
             key={`${coin.ticker}-${candleInterval}`}
             coinName={coin.name}
-            span="24 hours"
+            duration="24 hours"
             interval={candleInterval}
             candles={chart.candles}
           />

@@ -142,7 +142,7 @@ function CoinChart({
           <CandleChart
             key={chartKey}
             coinName={coinName}
-            span={CHART_RANGE_SPECS[chartRange].span}
+            duration={CHART_RANGE_SPECS[chartRange].duration}
             interval={CHART_RANGE_SPECS[chartRange].interval}
             candles={chart.candles}
           />
