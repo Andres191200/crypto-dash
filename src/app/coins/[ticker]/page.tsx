@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { readCoinPageAddress } from "@/coin-page/coin-page-address";
 import { CHART_RANGE_SPECS, readChartRange } from "@/coin-page/chart-range";
 import {
-  BackToDashboard,
+  CoinPageNavigation,
   CoinPageSections,
 } from "@/components/coin-page-sections";
 import { DashboardLayout } from "@/components/dashboard-layout";
@@ -67,7 +67,9 @@ export default async function CoinPage({
             stillConnecting: false,
           }}
           pricesAsOf={null}
-          page={{ navigation: <BackToDashboard /> }}
+          page={{
+            navigation: <CoinPageNavigation coin={coin} chartRange={null} />,
+          }}
         >
           <CoinPageSections view={loading} />
         </DashboardLayout>

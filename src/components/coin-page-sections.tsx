@@ -13,16 +13,18 @@ import {
   QuoteAsset,
   Stat,
 } from "@/components/coin-card";
+import { CoinSearch } from "@/components/coin-search";
 import { FeaturedBadge } from "@/components/featured-badge";
 import { LocalTime } from "@/components/local-time";
 import { SectionBoundary } from "@/components/section-boundary";
 import { textLinkClassName } from "@/components/text-link";
+import type { TrackedCoin } from "@/tracked-coins";
 
 /**
  * The Coin Page's way back: a plain link to the dashboard, which opens as
  * it does from anywhere, remembering nothing of where the visitor was.
  */
-export function BackToDashboard() {
+function BackToDashboard() {
   return (
     <Link
       href="/"
@@ -30,6 +32,26 @@ export function BackToDashboard() {
     >
       <span aria-hidden>←</span> Back to dashboard
     </Link>
+  );
+}
+
+/**
+ * The Coin Page's navigation, above its sections: the search across the
+ * full width, then "← Back to dashboard". Without a `chartRange`, as in
+ * the static shell, the search only shows the coin.
+ */
+export function CoinPageNavigation({
+  coin,
+  chartRange,
+}: {
+  coin: TrackedCoin;
+  chartRange: ChartRange | null;
+}) {
+  return (
+    <>
+      <CoinSearch coin={coin} chartRange={chartRange} />
+      <BackToDashboard />
+    </>
   );
 }
 
