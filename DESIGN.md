@@ -236,7 +236,7 @@ The toolbar wraps on small screens: search takes the full width, then sort and d
 
 ## Elevation & Depth
 
-The system is flat by default. Depth comes from tone, not shadow: Midnight Ink is the floor, Graphite Panel is the card and control layer, and Lifted Slate is the raised or selected layer inside a panel. Every edge is drawn by a 1px Hairline Steel border. The only element with a shadow is the Reconnecting toast, which uses Sonner's built-in shadow because it genuinely floats over the page. Future floating elements, such as popovers or menus, may take a subtle shadow. Nothing at rest does.
+The system is flat by default. Depth comes from tone, not shadow: Midnight Ink is the floor, Graphite Panel is the card and control layer, and Lifted Slate is the raised or selected layer inside a panel. Every edge is drawn by a 1px Hairline Steel border. The only element with a shadow is the Reconnecting toast, which uses Sonner's built-in shadow because it genuinely floats over the page. Floating elements, such as the dropdown panel, may take a shadow too. Nothing at rest does.
 
 ### Named Rules
 **The Flat-At-Rest Rule.** Surfaces that sit in the page have no shadow. A shadow is reserved for things that float above the page.
@@ -268,9 +268,12 @@ Precise, not decorative: a button is a panel with a border, and its states only 
 - **Loading:** stat slots show Lifted Slate skeleton bars that breathe between 100% and 40% opacity (1s, alternating) and hold still under reduced motion. A stat that is known to be missing shows a Fog Gray "—" instead, so it never looks like it is still loading.
 
 ### Inputs / Fields
-- **Style:** the search input and the sort select are 40px tall (44px under a coarse pointer), with Graphite Panel fill, a Hairline Steel border, an 8px radius and Paper White text. The search input has a 16px Fog Gray magnifier inset 12px and 36px of left padding. Placeholders are Fog Gray.
+- **Style:** the search input and the sort select's trigger are 40px tall (44px under a coarse pointer), with Graphite Panel fill, a Hairline Steel border, an 8px radius and Paper White text. The search input has a 16px Fog Gray magnifier inset 12px and 36px of left padding. Placeholders are Fog Gray.
 - **Focus:** the border shifts to Fog Gray and a 2px Fog Gray ring at 30% opacity appears, with no outline.
 - **Size:** text is 1rem under 640px (so iOS doesn't zoom) and 0.875rem above.
+
+### Dropdown
+The sort select is a custom dropdown (`Dropdown` and `DropdownItem` in `src/components/ui/`). Its trigger uses the control style and reads a Fog Gray "Sort by", then the current criterion, then a 16px chevron that turns to point up while open. The panel floats 8px below the trigger, at least as wide, and overlays the page without moving it. It is a 12px-radius Graphite Panel with a Hairline Steel border, 4px of padding and a soft, deep black shadow, as it truly floats. Options are 8px-radius rows, 36px tall (44px under a coarse pointer). The row under the keyboard or the pointer is lifted to Lifted Slate, and the selected option carries a Fog Gray check mark at its end.
 
 ### Navigation
 Navigation is plain text links, never colored, since chroma is data: Fog Gray 0.875rem/500 text that turns Paper White on hover, with a solid 2px Fog Gray ring on keyboard focus and a 44px tap height under a coarse pointer. On the dashboard the header carries only the wordmark and the Connection Status badge.
@@ -291,7 +294,7 @@ A 13rem Lifted Slate pill at the bottom center, with a Hairline Steel border, Pa
 The page's scrollbar uses Hairline Steel on Midnight Ink. Selected text gets a 35% Fog Gray fill with Paper White text, never a signal color.
 
 ### Motion
-The system uses two curves: a strong ease-out (cubic-bezier(0.23, 1, 0.32, 1)) for elements entering and leaving, and a strong ease-in-out (cubic-bezier(0.77, 0, 0.175, 1)) for elements moving on screen. A grid re-sort or a Featured Card swap is a 300ms view transition in which cards glide. A card leaving fades and scales to 0.97 over 150ms; a card entering does the same in reverse over 200ms, after a 100ms delay. State changes (badge colors, dimming) are 200ms opacity or color transitions. Under reduced motion nothing moves or scales, and changes crossfade instead.
+The system uses two curves: a strong ease-out (cubic-bezier(0.23, 1, 0.32, 1)) for elements entering and leaving, and a strong ease-in-out (cubic-bezier(0.77, 0, 0.175, 1)) for elements moving on screen. A grid re-sort or a Featured Card swap is a 300ms view transition in which cards glide. A card leaving fades and scales to 0.97 over 150ms; a card entering does the same in reverse over 200ms, after a 100ms delay. State changes (badge colors, dimming) are 200ms opacity or color transitions. A dropdown's panel scales from 0.95 out of its trigger and fades in over 200ms, and leaves the same way over 150ms, both on the ease-out; its options have no entrance of their own. Under reduced motion nothing moves or scales, and changes crossfade instead.
 
 ## Do's and Don'ts
 
