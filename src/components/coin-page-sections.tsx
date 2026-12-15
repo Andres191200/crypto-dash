@@ -1,5 +1,11 @@
 import Link from "next/link";
-import type { CoinPageView } from "@/coin-page/coin-page-model";
+import {
+  CHART_RANGE_SPECS,
+  type ChartRange,
+  type CoinPageView,
+} from "@/coin-page/coin-page-model";
+import { CandleChart, ChartPlaceholder } from "@/components/candle-chart";
+import { ChartRangeSelector } from "@/components/chart-range-selector";
 import {
   changeClassName,
   CoinHeading,
@@ -28,25 +34,104 @@ export function BackToDashboard() {
 }
 
 /**
- * A Coin Page's sections, top to bottom: the coin header, then its 24-hour
- * stats, each stacked on a phone. The stats sit behind their own error
- * boundary, so a crash there leaves the rest of the page working.
+ * What a Coin Page's sections show: the Coin Page model's view, or, before
+ * the page has loaded, its static shell, which has no Chart Range yet.
+ */
+export type CoinPageSectionsView = Pick<
+  CoinPageView,
+  "coin" | "stats" | "featured" | "chart" | "rangeStats"
+> & { chartRange: ChartRange | null };
+
+/**
+ * A Coin Page's sections, top to bottom: the coin header, the Candle chart
+ * with its Chart Range selector as the centrepiece, then the 24-hour stats
+ * and the Chart Range stats, each stacked on a phone. The chart and the
+ * stats sit behind error boundaries of their own, so a crash in one leaves
+ * the rest of the page working.
+ *
+ * Without `onChartRangeChange`, as in the static shell, the Chart Range
+ * selector is disabled.
  */
 export function CoinPageSections({
-  view: { coin, stats, featured },
+  view: { coin, stats, featured, chartRange, chart, rangeStats },
   faultSwitch = false,
+  onChartRangeChange,
+  onRetryChart,
 }: {
-  view: Pick<CoinPageView, "coin" | "stats" | "featured">;
-  /** Whether the stats obey the test-only fault switch. */
+  view: CoinPageSectionsView;
+  /** Whether the sections obey the test-only fault switch. */
   faultSwitch?: boolean;
+  onChartRangeChange?: (range: ChartRange) => void;
+  /** Asks again for a Candle history that could not be loaded. */
+  onRetryChart?: () => void;
 }) {
   return (
     <div className="flex flex-col gap-6">
       <CoinHeader view={{ coin, stats, featured }} />
+      <SectionBoundary section="Candle chart" faultSwitch={faultSwitch}>
+        <CoinChart
+          coinName={coin.name}
+          chartRange={chartRange}
+          chart={chart}
+          // A new coin or Chart Range starts a new chart, fitted to its
+          // Candles.
+          chartKey={`${coin.ticker}-${chartRange}`}
+          onChartRangeChange={onChartRangeChange}
+          onRetry={onRetryChart}
+        />
+      </SectionBoundary>
       <SectionBoundary section="24-hour stats" faultSwitch={faultSwitch}>
         <DayStats data={stats} />
       </SectionBoundary>
+      {rangeStats && (
+        <SectionBoundary section="Chart Range stats" faultSwitch={faultSwitch}>
+          <RangeStatsPanel rangeStats={rangeStats} />
+        </SectionBoundary>
+      )}
     </div>
+  );
+}
+
+/**
+ * The Coin Page's centrepiece: the Candle chart over the Chart Range, with
+ * the selector above it. Its box has a fixed height, so a loading or
+ * unavailable chart takes the same place as a drawn one.
+ */
+function CoinChart({
+  coinName,
+  chartRange,
+  chart,
+  chartKey,
+  onChartRangeChange,
+  onRetry,
+}: {
+  coinName: string;
+  chartRange: ChartRange | null;
+  chart: CoinPageView["chart"];
+  chartKey: string;
+  onChartRangeChange?: (range: ChartRange) => void;
+  onRetry?: () => void;
+}) {
+  return (
+    <section aria-label="Candle chart" className="flex flex-col gap-3">
+      <ChartRangeSelector range={chartRange} onChange={onChartRangeChange} />
+      <div className="flex h-80 flex-col sm:h-96 lg:h-[30rem]">
+        {chart.state === "present" && chartRange ? (
+          <CandleChart
+            key={chartKey}
+            coinName={coinName}
+            span={CHART_RANGE_SPECS[chartRange].span}
+            interval={CHART_RANGE_SPECS[chartRange].interval}
+            candles={chart.candles}
+          />
+        ) : (
+          <ChartPlaceholder
+            state={chart.state === "unavailable" ? "unavailable" : "loading"}
+            onRetry={onRetry}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -161,6 +246,54 @@ function DayStats({ data }: { data: CoinPageView["stats"] }) {
           valueClassName="h-5 leading-5 whitespace-nowrap"
         >
           {stats?.volume} <QuoteAsset />
+        </Stat>
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * The Chart Range's own change, high and low, over its Candles, labelled
+ * with it (e.g. "7D Change"), in a panel like the 24-hour stats'.
+ */
+function RangeStatsPanel({
+  rangeStats: { label, data },
+}: {
+  rangeStats: NonNullable<CoinPageView["rangeStats"]>;
+}) {
+  const stats = data.state === "present" ? data.stats : null;
+  return (
+    <section
+      aria-labelledby="range-stats-heading"
+      className="rounded-xl border border-border bg-surface p-5 sm:p-6"
+    >
+      <h2 id="range-stats-heading" className="text-sm font-medium text-muted">
+        {label} stats
+      </h2>
+      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 tabular-nums sm:grid-cols-3 lg:grid-cols-5">
+        <Stat
+          label={`${label} Change`}
+          data={data}
+          skeleton="w-14"
+          valueClassName={`h-5 leading-5 font-medium whitespace-nowrap ${changeClassName(data)}`}
+        >
+          {stats?.change}
+        </Stat>
+        <Stat
+          label={`${label} High`}
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-5 leading-5 whitespace-nowrap"
+        >
+          {stats?.high}
+        </Stat>
+        <Stat
+          label={`${label} Low`}
+          data={data}
+          skeleton="w-20"
+          valueClassName="h-5 leading-5 whitespace-nowrap"
+        >
+          {stats?.low}
         </Stat>
       </dl>
     </section>

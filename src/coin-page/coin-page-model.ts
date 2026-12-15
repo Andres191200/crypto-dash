@@ -6,23 +6,70 @@
  * needs is exported from here.
  */
 import {
+  CHART_RANGE_SPECS,
+  chartRangeWindowMs,
+  DEFAULT_CHART_RANGE,
+  type ChartRange,
+} from "@/coin-page/chart-range";
+import {
+  candleStream,
   readBinanceMessage,
   statsStream,
+  type Candle,
   type Stats24h,
   type StreamName,
 } from "@/dashboard/binance-message";
+import { CANDLE_INTERVAL_MS } from "@/dashboard/candle-interval";
+import {
+  hasGap,
+  mergeCandles,
+  withLiveCandle,
+} from "@/dashboard/candle-window";
 import type { Clock } from "@/dashboard/clock";
 import { createConnection, type SocketRequest } from "@/dashboard/connection";
 import type {
+  CandleChartView,
   CardData,
   DashboardView,
   Evaluation,
 } from "@/dashboard/dashboard-model";
-import { formatStats } from "@/dashboard/format";
-import type { TrackedCoin } from "@/tracked-coins";
+import {
+  formatChange,
+  formatPrice,
+  formatStats,
+  type CoinStats,
+} from "@/dashboard/format";
+import type { Ticker, TrackedCoin } from "@/tracked-coins";
 
+export {
+  CHART_RANGE_SPECS,
+  CHART_RANGES,
+  DEFAULT_CHART_RANGE,
+  type ChartRange,
+} from "@/coin-page/chart-range";
+export type { Candle } from "@/dashboard/binance-message";
 export type { Clock } from "@/dashboard/clock";
-export type { CardData, Evaluation } from "@/dashboard/dashboard-model";
+export type {
+  CandleChartView,
+  CardData,
+  Evaluation,
+} from "@/dashboard/dashboard-model";
+
+/**
+ * A Candle history the Coin Page's chart needs from our server, which
+ * serves (and caches) it per coin and Chart Range; the browser never asks
+ * Binance.
+ */
+export type CandleHistoryRequest = { coin: Ticker; range: ChartRange };
+
+/**
+ * A Chart Range's own stats, over its Candles: its change, from the first
+ * Candle's open to the last one's close, signed, and its high and low.
+ */
+export type RangeStats = Pick<
+  CoinStats,
+  "change" | "direction" | "high" | "low"
+>;
 
 export type CoinPageView = {
   /** The Tracked Coin the page presents. */
@@ -43,6 +90,32 @@ export type CoinPageView = {
    * else the evaluation's; `null` before any data.
    */
   pricesAsOf: number | null;
+  /** The Chart Range the Candle chart covers. */
+  chartRange: ChartRange;
+  /**
+   * The Candle chart over the Chart Range, oldest Candle first; `loading`
+   * while its Candle history is on its way from our server, `unavailable`
+   * when it could not be loaded.
+   */
+  chart: CandleChartView;
+  /**
+   * The Chart Range's stats, labelled with it (e.g. "7D" for "7D Change"):
+   * `loading` with the chart, `missing` when its history failed, `present`
+   * with the chart. `null` at 1D, where the 24-hour stats already tell it.
+   */
+  rangeStats: {
+    label: string;
+    data:
+      | { state: "loading" }
+      | { state: "missing" }
+      | { state: "present"; stats: RangeStats };
+  } | null;
+  /**
+   * The Candle history to fetch from our server and hand back with
+   * `candleHistoryLoaded`: for a chart that is loading, or fresh history to
+   * fill a gap in the chart shown; `null` when the chart needs none.
+   */
+  candleHistoryRequest: CandleHistoryRequest | null;
   /** The Connection Status, exactly as the dashboard has it. */
   connection: DashboardView["connection"];
   /**
@@ -51,7 +124,10 @@ export type CoinPageView = {
    * open a fresh socket in place of any other.
    */
   socket: SocketRequest;
-  /** The Binance streams the socket should carry: the coin's `@ticker`. */
+  /**
+   * The Binance streams the socket should carry: the coin's `@ticker`, and
+   * its `@kline_<interval>` at the Chart Range's Candle interval.
+   */
   streams: readonly StreamName[];
 };
 
@@ -80,6 +156,27 @@ export type CoinPageModel = {
    * browser comes back online; nothing while a socket is held.
    */
   reconnectNow(): void;
+  /**
+   * Switch the Chart Range: the chart's Candle history is asked of our
+   * server, showing it loading meanwhile, and the `@kline` stream moves to
+   * the new range's Candle interval.
+   */
+  setChartRange(range: ChartRange): void;
+  /**
+   * The Candle history asked for in `candleHistoryRequest` has arrived, or
+   * failed (`null`). One for a loading chart replaces it, or shows it
+   * unavailable; one to fill a gap is merged with the live Candles, or
+   * leaves the chart as it is. One no longer asked for is ignored.
+   */
+  candleHistoryLoaded(
+    request: CandleHistoryRequest,
+    candles: readonly Candle[] | null,
+  ): void;
+  /**
+   * Ask again for the Candle history after it could not be loaded; nothing
+   * while the chart is shown or loading.
+   */
+  retryCandleHistory(): void;
   /** Let the model act on the passage of time, read from its clock. */
   tick(): void;
   /**
@@ -100,11 +197,20 @@ export function createCoinPageModel({
   coin,
   clock,
   evaluation = null,
+  chartRange = DEFAULT_CHART_RANGE,
+  candleHistory,
   logUnreadable = () => {},
 }: {
   /** The Tracked Coin the page presents. */
   coin: TrackedCoin;
   clock: Clock;
+  /** The Chart Range the page opens at, e.g. from a shared URL. */
+  chartRange?: ChartRange;
+  /**
+   * The coin's Candle history at that Chart Range, as the server loaded it;
+   * `null` when it failed. Left out, it is asked of our server.
+   */
+  candleHistory?: readonly Candle[] | null;
   /** The server's evaluation, or `null` when there is none. */
   evaluation?: Evaluation | null;
   /** Told about each discarded message that could not be read. */
@@ -119,13 +225,36 @@ export function createCoinPageModel({
   /** The latest evaluation; its 24h stats snapshot stands in for live data. */
   let latest = evaluation;
   const connection = createConnection(clock);
-  const streams = [statsStream(coin.symbol)];
+  let range = chartRange;
+  let chart: CandleChartView =
+    candleHistory === undefined
+      ? { state: "loading" }
+      : candleHistory
+        ? { state: "present", candles: candleHistory }
+        : { state: "unavailable" };
+  let request: CandleHistoryRequest | null =
+    candleHistory === undefined ? { coin: coin.ticker, range } : null;
+  /**
+   * Whether `request` is to fill a gap in a chart that is shown, rather
+   * than to replace a chart that is loading.
+   */
+  let backfilling = false;
   let current = render();
   const listeners = new Set<() => void>();
 
   function changed() {
     current = render();
     for (const listener of listeners) listener();
+  }
+
+  /**
+   * Shows the chart loading while its Candle history is asked of our
+   * server.
+   */
+  function loadHistory() {
+    chart = { state: "loading" };
+    request = { coin: coin.ticker, range };
+    backfilling = false;
   }
 
   function render(): CoinPageView {
@@ -144,8 +273,18 @@ export function createCoinPageModel({
         dimmed: status !== "live",
         stillConnecting: connection.stillConnecting(),
       },
+      chartRange: range,
+      chart,
+      rangeStats:
+        range === DEFAULT_CHART_RANGE
+          ? null
+          : { label: CHART_RANGE_SPECS[range].label, data: rangeStats(chart) },
+      candleHistoryRequest: request,
       socket: connection.socket(),
-      streams,
+      streams: [
+        statsStream(coin.symbol),
+        candleStream(coin.symbol, CHART_RANGE_SPECS[range].interval),
+      ],
     };
   }
 
@@ -163,6 +302,40 @@ export function createCoinPageModel({
           liveStatsAt = clock.now();
           changed();
           return;
+        case "candle": {
+          // Only a chart that is shown takes live Candles, and only at its
+          // Chart Range's interval: a message from a subscription being
+          // switched away from may still arrive.
+          const { interval } = CHART_RANGE_SPECS[range];
+          if (
+            chart.state !== "present" ||
+            message.symbol !== coin.symbol ||
+            message.interval !== interval
+          ) {
+            return;
+          }
+          const lastOpen = chart.candles.at(-1)?.openTime ?? -Infinity;
+          const candles = withLiveCandle(
+            chart.candles,
+            message.candle,
+            chartRangeWindowMs(range),
+          );
+          if (!candles) return;
+          chart = { state: "present", candles };
+          // Candles missed in between, e.g. while the socket was down or
+          // since the history was fetched, are asked of our server once per
+          // new Candle; the chart keeps showing meanwhile.
+          if (
+            message.candle.openTime > lastOpen &&
+            request === null &&
+            hasGap(candles, CANDLE_INTERVAL_MS[interval])
+          ) {
+            request = { coin: coin.ticker, range };
+            backfilling = true;
+          }
+          changed();
+          return;
+        }
       }
     },
     evaluate(next) {
@@ -179,6 +352,38 @@ export function createCoinPageModel({
     },
     reconnectNow() {
       if (connection.reconnectNow()) changed();
+    },
+    setChartRange(next) {
+      if (next === range) return;
+      range = next;
+      loadHistory();
+      changed();
+    },
+    candleHistoryLoaded(loaded, candles) {
+      if (loaded.coin !== request?.coin || loaded.range !== request.range) {
+        return;
+      }
+      request = null;
+      if (!backfilling) {
+        chart = candles
+          ? { state: "present", candles }
+          : { state: "unavailable" };
+      } else if (candles && chart.state === "present") {
+        const windowMs = chartRangeWindowMs(range);
+        chart = {
+          state: "present",
+          candles: mergeCandles(candles, chart.candles, windowMs),
+        };
+      }
+      // A failed backfill leaves the chart as it is; the next new Candle
+      // asks again.
+      backfilling = false;
+      changed();
+    },
+    retryCandleHistory() {
+      if (chart.state !== "unavailable") return;
+      loadHistory();
+      changed();
     },
     tick() {
       let viewChanged = false;
@@ -202,6 +407,26 @@ export function createCoinPageModel({
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+  };
+}
+
+/** A Chart Range's stats over the chart's Candles, as the page shows them. */
+function rangeStats(
+  chart: CandleChartView,
+): NonNullable<CoinPageView["rangeStats"]>["data"] {
+  if (chart.state === "loading") return { state: "loading" };
+  if (chart.state === "unavailable") return { state: "missing" };
+  const { candles } = chart;
+  const first = candles[0];
+  const last = candles.at(-1);
+  if (!first || !last) return { state: "missing" };
+  return {
+    state: "present",
+    stats: {
+      ...formatChange(((last.close - first.open) / first.open) * 100),
+      high: formatPrice(Math.max(...candles.map((c) => c.high))),
+      low: formatPrice(Math.min(...candles.map((c) => c.low))),
     },
   };
 }

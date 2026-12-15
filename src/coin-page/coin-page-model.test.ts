@@ -354,12 +354,14 @@ describe("the Connection Status, as on the dashboard", () => {
 });
 
 describe("the streams", () => {
-  test("are the coin's own @ticker", () => {
+  test("are the coin's @ticker and, at the default 1D, its @kline_15m", () => {
     expect(newCoinPage("SOL").model.view().streams).toEqual([
       "solusdt@ticker",
+      "solusdt@kline_15m",
     ]);
     expect(newCoinPage("DOGE").model.view().streams).toEqual([
       "dogeusdt@ticker",
+      "dogeusdt@kline_15m",
     ]);
   });
 });

@@ -4,7 +4,13 @@ import {
   CHART_WINDOW_MS,
   DEFAULT_CANDLE_INTERVAL,
   type CandleInterval,
+  type FeaturedCandleInterval,
 } from "@/dashboard/candle-interval";
+import {
+  hasGap,
+  mergeCandles,
+  withLiveCandle,
+} from "@/dashboard/candle-window";
 import type { CoinSymbol, Ticker, TrackedCoin } from "@/tracked-coins";
 
 /**
@@ -22,7 +28,10 @@ export type CandleChartView =
  * A Candle history the chart needs from our server, which serves (and
  * caches) it per coin and interval; the browser never asks Binance.
  */
-export type CandleHistoryRequest = { coin: Ticker; interval: CandleInterval };
+export type CandleHistoryRequest = {
+  coin: Ticker;
+  interval: FeaturedCandleInterval;
+};
 
 /**
  * The Featured Coin's Candle chart at the selected interval: a Candle
@@ -31,7 +40,7 @@ export type CandleHistoryRequest = { coin: Ticker; interval: CandleInterval };
  */
 export type FeaturedChart = {
   view(): CandleChartView;
-  interval(): CandleInterval;
+  interval(): FeaturedCandleInterval;
   request(): CandleHistoryRequest | null;
   /**
    * Starts afresh for the Featured Coin: the evaluation's history at the
@@ -43,7 +52,7 @@ export type FeaturedChart = {
    * chart already shows.
    */
   evaluated(sameCoin: boolean): void;
-  setInterval(interval: CandleInterval): boolean;
+  setInterval(interval: FeaturedCandleInterval): boolean;
   /**
    * The chart is unavailable: ask our server for its Candle history again,
    * showing it loading meanwhile.
@@ -63,7 +72,7 @@ export function createFeaturedChart({
   featuredCoin,
   evaluationCandles,
 }: {
-  interval: CandleInterval;
+  interval: FeaturedCandleInterval;
   /** The Featured Coin, if any. */
   featuredCoin: () => TrackedCoin | undefined;
   /**
@@ -130,7 +139,7 @@ export function createFeaturedChart({
         if (interval === DEFAULT_CANDLE_INTERVAL && candles) {
           chart = {
             state: "present",
-            candles: mergeCandles(candles, chart.candles),
+            candles: mergeCandles(candles, chart.candles, CHART_WINDOW_MS),
           };
           backfillGaps();
         }
@@ -168,21 +177,13 @@ export function createFeaturedChart({
       ) {
         return false;
       }
-      const { candles } = chart;
-      const lastOpen = candles.at(-1)?.openTime ?? -Infinity;
-      if (candle.openTime === lastOpen) {
-        chart = {
-          state: "present",
-          candles: [...candles.slice(0, -1), candle],
-        };
-      } else if (candle.openTime > lastOpen) {
-        chart = { state: "present", candles: lastDay([...candles, candle]) };
-        // Candles missed in between, e.g. while the socket was down or
-        // since the history was fetched, are asked for once per new Candle.
-        backfillGaps();
-      } else {
-        return false;
-      }
+      const lastOpen = chart.candles.at(-1)?.openTime ?? -Infinity;
+      const candles = withLiveCandle(chart.candles, candle, CHART_WINDOW_MS);
+      if (!candles) return false;
+      chart = { state: "present", candles };
+      // Candles missed in between, e.g. while the socket was down or since
+      // the history was fetched, are asked for once per new Candle.
+      if (candle.openTime > lastOpen) backfillGaps();
       return true;
     },
     loaded(loaded, candles) {
@@ -199,7 +200,7 @@ export function createFeaturedChart({
         if (candles && chart.state === "present") {
           chart = {
             state: "present",
-            candles: mergeCandles(candles, chart.candles),
+            candles: mergeCandles(candles, chart.candles, CHART_WINDOW_MS),
           };
         }
       } else {
@@ -208,37 +209,4 @@ export function createFeaturedChart({
       return true;
     },
   };
-}
-
-/** The Candles of the 24 hours up to the last one. */
-function lastDay(candles: readonly Candle[]): Candle[] {
-  const windowStart = (candles.at(-1)?.openTime ?? 0) - CHART_WINDOW_MS;
-  return candles.filter((candle) => candle.openTime > windowStart);
-}
-
-/**
- * A Candle history merged with the chart's Candles: the history's, except
- * from its last Candle on, where the chart's (live) Candles win, so newer
- * ones are kept and the current one stays as the stream last told it.
- */
-function mergeCandles(
-  history: readonly Candle[],
-  shown: readonly Candle[],
-): Candle[] {
-  const from = history.at(-1)?.openTime ?? -Infinity;
-  const byOpenTime = new Map(history.map((c) => [c.openTime, c]));
-  for (const candle of shown) {
-    if (candle.openTime >= from) byOpenTime.set(candle.openTime, candle);
-  }
-  return lastDay(
-    [...byOpenTime.values()].toSorted((a, b) => a.openTime - b.openTime),
-  );
-}
-
-/** Whether some Candles are missing between the first and the last. */
-function hasGap(candles: readonly Candle[], intervalMs: number): boolean {
-  return candles.some(
-    (candle, i) =>
-      i > 0 && candle.openTime - candles[i - 1].openTime > intervalMs,
-  );
 }

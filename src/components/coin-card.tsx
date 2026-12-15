@@ -24,8 +24,12 @@ function cardPriceSize(price: string | undefined): string {
   return "text-xl";
 }
 
-/** The colour of a card's 24h Change: green up, red down. */
-export function changeClassName(data: CardData): string {
+/** The colour of a change, such as a card's 24h Change: green up, red down. */
+export function changeClassName(
+  data:
+    | { state: "loading" | "missing" }
+    | { state: "present"; stats: Pick<CoinStats, "direction"> },
+): string {
   return data.state === "present" ? changeColor[data.stats.direction] : "";
 }
 
@@ -178,7 +182,8 @@ export function Stat({
   children,
 }: {
   label: string;
-  data: CardData;
+  /** Only whether the stat is loading, missing or present matters here. */
+  data: { state: CardData["state"] };
   /** The skeleton's width, sized like the value it stands in for. */
   skeleton: string;
   className?: string;
@@ -203,7 +208,8 @@ export function StatValue({
   skeleton,
   children,
 }: {
-  data: CardData;
+  /** Only whether the stat is loading, missing or present matters here. */
+  data: { state: CardData["state"] };
   /** The skeleton's width, sized like the value it stands in for. */
   skeleton: string;
   children: ReactNode;
