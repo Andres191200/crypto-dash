@@ -95,7 +95,7 @@ describe("Coin Card stats from @ticker messages", () => {
       state: "present",
       stats: {
         price: "47,432.18",
-        change: "-4.92%",
+        change: "−4.92%",
         direction: "down",
         high: "50,642.12",
         low: "47,182.44",
@@ -157,7 +157,7 @@ describe("Coin Card stats from @ticker messages", () => {
     );
 
     expect(presentStats(model.view().grid.cards, "ETH").stats.volume).toBe(
-      "1B",
+      "1.0B",
     );
   });
 

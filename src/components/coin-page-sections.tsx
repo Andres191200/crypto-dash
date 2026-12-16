@@ -8,7 +8,6 @@ import {
   changeClassName,
   CoinHeading,
   CoinLogo,
-  QuoteAsset,
   Stat,
 } from "@/components/coin-card";
 import { CoinSearch } from "@/components/coin-search";
@@ -199,14 +198,16 @@ function CoinHeader({
               ? "text-3xl sm:text-4xl"
               : "text-4xl"
           }`}
+          unit
         >
-          {present?.price} <QuoteAsset />
+          {present?.price}
         </Stat>
         <Stat
           label="24h Change"
           data={stats}
           skeleton="w-16"
           valueClassName={`h-7 leading-7 text-xl font-medium whitespace-nowrap ${changeClassName(stats)}`}
+          change
         >
           {present?.change}
         </Stat>
@@ -225,14 +226,16 @@ function DayStats({ data }: { data: CoinPageView["stats"] }) {
         data={data}
         skeleton="w-24"
         valueClassName="font-medium"
+        unit
       >
-        {stats?.price} <QuoteAsset />
+        {stats?.price}
       </PanelStat>
       <PanelStat
         label="24h Change"
         data={data}
         skeleton="w-14"
         valueClassName={`font-medium ${changeClassName(data)}`}
+        change
       >
         {stats?.change}
       </PanelStat>
@@ -242,8 +245,8 @@ function DayStats({ data }: { data: CoinPageView["stats"] }) {
       <PanelStat label="24h Low" data={data} skeleton="w-20">
         {stats?.low}
       </PanelStat>
-      <PanelStat label="24h Volume" data={data} skeleton="w-20">
-        {stats?.volume} <QuoteAsset />
+      <PanelStat label="24h Volume" data={data} skeleton="w-20" unit>
+        {stats?.volume}
       </PanelStat>
     </StatsPanel>
   );
@@ -266,6 +269,7 @@ function RangeStatsPanel({
         data={data}
         skeleton="w-14"
         valueClassName={`font-medium ${changeClassName(data)}`}
+        change
       >
         {stats?.change}
       </PanelStat>

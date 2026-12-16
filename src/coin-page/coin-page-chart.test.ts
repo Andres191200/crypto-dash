@@ -406,7 +406,7 @@ describe("the Chart Range stats", () => {
         state: "present",
         stats: {
           // From the first Candle's open, 97, to the live close, 92.
-          change: "-5.15%",
+          change: "−5.15%",
           direction: "down",
           high: "110.00",
           low: "90.00",

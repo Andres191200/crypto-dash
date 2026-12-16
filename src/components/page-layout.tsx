@@ -9,11 +9,12 @@ import type { ConnectionView } from "@/dashboard/connection";
  * The frame of the dashboard and of each Coin Page: a header with the
  * title, the Connection Status badge and, while the feed is Disconnected or
  * slow to connect, a note saying so and how old the prices are, and the
- * cards. Whenever the status is not Live the cards' data is dimmed, so
- * stale numbers never pass as live. While the page is first Connecting
- * the dim is lighter: the snapshot is honest about not being live yet, and
- * every load brightens gently to Live rather than flashing from half
- * opacity.
+ * cards. Whenever the status is not Live the cards' values are dimmed, so
+ * stale numbers never pass as live, while their labels, units and
+ * everything else stay whole (`StatValue` says how far each value dims).
+ * While the page is first Connecting the dim is lighter: the snapshot is
+ * honest about not being live yet, and every load brightens gently to Live
+ * rather than flashing from half opacity.
  *
  * A page other than the dashboard, such as a Coin Page, passes `page`: its
  * wordmark then links back to the dashboard, the page brings its own
@@ -67,11 +68,7 @@ export function PageLayout({
             {page.navigation}
           </nav>
         )}
-        <div
-          // State indication: an opacity-only transition, so it stays on
-          // the compositor and is kept under reduced motion.
-          className={`transition-opacity duration-200 ease-[ease] ${dim(connection)}`}
-        >
+        <div className="group/feed" data-stale={stale(connection)}>
           {children}
         </div>
       </main>
@@ -79,10 +76,13 @@ export function PageLayout({
   );
 }
 
-function dim({ status, dimmed }: ConnectionView): string {
-  if (!dimmed) return "";
-  // 60% keeps the dimmed values above 4.5:1 on their cards.
-  return status === "connecting" ? "opacity-75" : "opacity-60";
+/** How stale the cards' values are: `undefined` while Live. */
+function stale({
+  status,
+  dimmed,
+}: ConnectionView): "connecting" | "lost" | undefined {
+  if (!dimmed) return undefined;
+  return status === "connecting" ? "connecting" : "lost";
 }
 
 /**

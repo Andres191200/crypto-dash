@@ -196,7 +196,7 @@ describe("the Featured Card", () => {
     expect(featured?.coin.ticker).toBe("SOL");
     expect(featured?.data).toEqual({
       state: "present",
-      stats: expect.objectContaining({ change: "-2.51%", direction: "down" }),
+      stats: expect.objectContaining({ change: "−2.51%", direction: "down" }),
     });
     expect(gridTickers(model)).not.toContain("SOL");
   });

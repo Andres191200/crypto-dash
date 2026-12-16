@@ -3,12 +3,19 @@ import type { Stats24h } from "@/dashboard/binance-message";
 /** A Coin Card's stats, formatted for display. Prices are in USDT. */
 export type CoinStats = {
   price: string;
-  /** 24h Change, signed, with two decimals, e.g. `+3.21%`. */
+  /**
+   * 24h Change, signed, with two decimals, e.g. `+3.21%` or `−1.08%`: a
+   * typographic minus (U+2212), as wide as the plus, so the sign keeps
+   * the value's width whichever way it moves.
+   */
   change: string;
   direction: "up" | "down" | "flat";
   high: string;
   low: string;
-  /** 24h Volume in USDT, compact, e.g. `1.2B`. */
+  /**
+   * 24h Volume in USDT, compact with one fixed decimal, e.g. `1.2B` or
+   * `1.0B`, so its width holds when it crosses a round figure.
+   */
   volume: string;
 };
 
@@ -21,14 +28,16 @@ export function formatStats(stats: Stats24h): CoinStats {
     low: formatPrice(stats.low),
     volume: new Intl.NumberFormat("en-US", {
       notation: "compact",
+      minimumFractionDigits: 1,
       maximumFractionDigits: 1,
     }).format(stats.quoteVolume),
   };
 }
 
 /**
- * A change in percent, such as the 24h Change or a Chart Range's, signed,
- * with two decimals; what rounds to zero is flat.
+ * A change in percent, such as the 24h Change or a Chart Range's, signed
+ * with "+" or a typographic minus "−" (U+2212), with two decimals; what
+ * rounds to zero is flat.
  */
 export function formatChange(
   percent: number,
@@ -37,7 +46,7 @@ export function formatChange(
   if (rounded === 0) return { change: "0.00%", direction: "flat" };
   return rounded > 0
     ? { change: `+${rounded.toFixed(2)}%`, direction: "up" }
-    : { change: `${rounded.toFixed(2)}%`, direction: "down" };
+    : { change: `\u2212${Math.abs(rounded).toFixed(2)}%`, direction: "down" };
 }
 
 /**

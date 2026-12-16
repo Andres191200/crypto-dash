@@ -103,7 +103,7 @@ test("a shared link's Chart Range is on the first paint", async ({
     "Solana Candle chart, last 365 days, one Candle every 1 day",
   );
   await expect(stat(page.locator("main"), "1Y Change")).toHaveText(
-    /^[+-]\d+\.\d\d%$/,
+    /^[+−]\d+\.\d\d%$/,
   );
 });
 
@@ -127,7 +127,7 @@ test("choosing 7D shows 168 hourly Candles from our server, on the same socket, 
   );
   // The Chart Range stats sit below the 24-hour stats.
   const rangeStats = page.getByRole("region", { name: "7D stats" });
-  await expect(stat(rangeStats, "7D Change")).toHaveText(/^[+-]\d+\.\d\d%$/);
+  await expect(stat(rangeStats, "7D Change")).toHaveText(/^[+−]\d+\.\d\d%$/);
   await expect(stat(rangeStats, "7D High")).toHaveText(/^\d+\.\d\d$/);
   await expect(stat(rangeStats, "7D Low")).toHaveText(/^\d+\.\d\d$/);
   // Re-subscribed on the same connection.

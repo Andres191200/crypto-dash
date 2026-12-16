@@ -194,7 +194,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 
 **The Sign Travels With The Color Rule.** A 24h Change is always signed (+2.41%, −1.08%), so direction never depends on color alone.
 
-**The Dim Is The Truth Rule.** When the feed is not Live, the content area drops to 60% opacity (75% while first Connecting), which keeps the dimmed values above 4.5:1. Staleness is expressed through opacity, never by recoloring values.
+**The Dim Is The Truth Rule.** When the feed is not Live, only the values dim: each stat value drops to 60% opacity (75% while first Connecting), still 6:1 on its card. The 24h Change dims no further than 85%, the least at which Signal Coral (4.7:1) and a flat Fog Gray change (4.5:1) still pass. Labels, the USDT unit and the “—” of a missing stat stay whole, since Fog Gray at 60% would fall to 2.9:1; so do controls and the chart. Staleness is expressed through opacity, never by recoloring values.
 
 ## Typography
 
@@ -207,7 +207,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 ### Hierarchy
 - **Display** (600, 2.25rem, line height 2.5rem, −0.025em, tabular): the Featured Card's price. It is the largest thing on the page, and it is a number.
 - **Headline** (600, 1.5rem, −0.025em): the Featured Coin's name.
-- **Title** (500, 1.25rem, line height 1.75rem, tabular): a Coin Card's price.
+- **Title** (500, 1.25rem, line height 1.75rem, tabular): a Coin Card's price. The size follows the card's content width (a container query), never the price's length, so every card in a row matches: 1rem under 13rem, 1.125rem from 13rem, and the full 1.25rem from 14rem, where a 100,000.00 price still fits beside its 24h Change.
 - **Wordmark** (600, 1.125rem, −0.025em): "crypto-dash" in the header.
 - **Body** (400–500, 0.875rem, line height 1.25rem, tabular): stat values, control text, notices. A Coin Card's name uses the same family at 1rem/500.
 - **Label** (400, 0.75rem, Fog Gray): stat labels ("24h High"), the USDT unit, "Biggest 24h gain as of", the connection notes. In 500 weight it is used for the Connection Status badge and the interval segments.
@@ -215,7 +215,7 @@ The palette is cool blue-black and graphite, with exactly two signal colors that
 - **Ticker** (Geist Mono 400, 0.75rem in a Coin Card and 0.875rem in the Featured Card, Fog Gray): coin tickers, set after the name.
 
 ### Named Rules
-**The Tabular Rule.** Every live number is set in tabular figures inside a box with a fixed height and line height (for example a 20px line in a 20px box), so a ticking price never nudges its neighbors.
+**The Tabular Rule.** Every live number is set in tabular figures inside a box with a fixed height and line height (for example a 20px line in a 20px box), so a ticking price never nudges its neighbors. Formats hold their width too: a 24h Change is signed with "+" or a typographic minus "−" (U+2212), never a hyphen, and a compact volume keeps one decimal (1.0B, not 1B).
 
 **The Quiet Unit Rule.** The Quote Asset follows a value as a 0.75rem Fog Gray "USDT", never as `$` or "USD", and never at the size of the number.
 
@@ -232,7 +232,7 @@ The toolbar wraps on small screens: search takes the full width, then sort and d
 ### Named Rules
 **The One Centrepiece Rule.** On the dashboard only the Featured Card spans the full width, uses Display type or carries a chart. Coin Cards are deliberately equal to one another. On a Coin Page the Candle chart is the centrepiece.
 
-**The Reserved Space Rule.** Whatever arrives late already has its box: skeletons are sized like the value they stand in for, the chart's box is server-rendered at full size, and the "Biggest 24h gain as of" time reserves its width. Data arriving never moves the layout.
+**The Reserved Space Rule.** Whatever arrives late already has its box: skeletons are sized like the value they stand in for (a Coin Card's are 3.25em wide, about a six-figure value, so they follow the value's type size), the chart's box is server-rendered at full size, and the "Biggest 24h gain as of" time reserves its width. Data arriving never moves the layout.
 
 ## Elevation & Depth
 
@@ -261,7 +261,7 @@ Precise, not decorative: a button is a panel with a border, and its states only 
 - **Connection Status badge:** a pill with a 6px dot in the current text color and a 0.75rem/500 label. Live uses Signal Mint text on a 10% fill with a 30% border. Disconnected uses the same treatment in Signal Coral. Connecting and Reconnecting are neutral: Graphite Panel with Fog Gray text. Colors ease over 200ms, and the label swaps instantly so it is never unreadable. A Fog Gray Label line under the header row (right-aligned from 640px) says what the badge alone cannot. While Disconnected: "Can’t reach the live feed. Showing prices from HH:MM. Retrying every 30 seconds." After 5s of first Connecting: "Still connecting to the live feed. Showing prices from HH:MM." The time is when the prices shown were current: the last live update, else the evaluation.
 
 ### Cards / Containers
-- **Coin Card:** a 12px radius, Graphite Panel, a 1px Hairline Steel border and 16px padding, at full height in its grid cell. The header row has a 32px logo, the name (1rem/500, truncated) and the ticker pushed to the right. Below it is a stat list: price (Title) and 24h Change on the first row, then High/Low, then Volume with its value on the right.
+- **Coin Card:** a 12px radius, Graphite Panel, a 1px Hairline Steel border and 16px padding, at full height in its grid cell. The header row has a 32px logo, then the name (1rem/500, truncated) with its ticker right after it on the baseline, so the ticker reads as part of the coin's identity rather than as one more Fog Gray stat label. The "24h Change" label hangs left over the label row, so its column is only as wide as the change itself and the price keeps the rest. Below it is a stat list: price (Title) and 24h Change on the first row, then High/Low, then Volume with its value on the right. Under 640px, where the cards stack in one column, the card goes compact without dropping a stat: 12px from the header to the stats, price and 24h Change on one baseline with no label row (the change led by a Fog Gray "24h"), and then High, Low and Volume in one quiet 0.75rem line of short labels ("H", "L", "Vol") that wraps only on the narrowest phones. Each label keeps its whole name ("24h High") for a screen reader.
 - **Featured Card:** a 16px radius, the same panel and border, and 24px padding (20px under 640px). From top to bottom: an identity lockup (a 48px logo beside two lines: the Headline name and mono ticker, then the Featured badge and "Biggest 24h gain as of HH:MM"); next the stats, led by the Display price; then the interval selector; then the chart. From 1024px up the stats run in one row on the price's baseline, with 64px after the price and 40px between the rest. From 1280px up the interval selector joins the end of that row, right above the chart, which takes the height saved.
 - **Coin Page:** no outer card. From top to bottom: a coin header with the Featured Card's identity lockup (the Featured badge only when the coin is the Featured Coin) and its Display price beside the 24h Change at 1.25rem; then the Chart Range selector and, 12px below it, the Candle chart in a box of fixed height (20rem, 24rem from 640px, 30rem from 1024px), which a loading or unavailable chart fills the same way; then the 24-hour stats in a 12px Graphite Panel card, five stats in a grid of 2, 3 and then 5 columns; and, at any Chart Range but 1D, the Chart Range stats ("7D Change", "7D High", "7D Low") in a card of the same grid below them. Everything stacks on a phone.
 - **Shadow Strategy:** none (see Elevation & Depth).
@@ -306,7 +306,7 @@ The system uses two curves: a strong ease-out (cubic-bezier(0.23, 1, 0.32, 1)) f
 - **Do** follow prices and volumes with a 0.75rem Fog Gray "USDT".
 - **Do** sign every 24h Change and color it Signal Mint (up), Signal Coral (down) or Fog Gray (flat).
 - **Do** draw absent content (an empty result, a chart that is loading or unavailable, a crashed section) as a dashed Hairline Steel outline with Fog Gray text.
-- **Do** dim the content area with opacity alone when the feed is not Live: 60%, or 75% while first Connecting.
+- **Do** dim only the values with opacity when the feed is not Live: 60%, or 75% while first Connecting, and never the 24h Change below 85%.
 - **Do** keep radii concentric and growing with the container: 6px inside 8px, 12px for cards, 16px for the Featured Card, and pills for status.
 - **Do** keep motion to the two curves, and replace movement with a crossfade under reduced motion.
 

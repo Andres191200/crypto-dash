@@ -99,7 +99,7 @@ test("the Featured Card shows the Featured badge, its 24h Change, when it was th
     P: "-2.513",
   });
   await expect(stat(featured, "Price")).toHaveText("128.80 USDT");
-  await expect(stat(featured, "24h Change")).toHaveText("-2.51%");
+  await expect(stat(featured, "24h Change")).toHaveText("−2.51%");
   await expect(featured.getByRole("heading", { level: 2 })).toHaveText(
     "Solana SOL",
   );
@@ -161,7 +161,7 @@ test("a red day renders no Featured Card, says why, and shows all 16 Coin Cards"
     page.getByRole("list", { name: "Coin Cards" }).getByRole("listitem"),
   ).toHaveCount(16);
   await expect(stat(coinCard(page, "Solana SOL"), "24h Change")).toHaveText(
-    "-1.50%",
+    "−1.50%",
   );
   await expect(featuredCard(page)).toHaveCount(0);
   // The Featured Card's place says why it is empty, rather than vanish.

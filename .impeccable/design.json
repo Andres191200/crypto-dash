@@ -324,12 +324,12 @@
       },
       {
         "name": "The Dim Is The Truth Rule",
-        "body": "When the feed is not Live, the content area drops to 60% opacity (75% while first Connecting), which keeps the dimmed values above 4.5:1. Staleness is expressed through opacity, never by recoloring values.",
+        "body": "When the feed is not Live, only the values dim: each stat value drops to 60% opacity (75% while first Connecting), still 6:1 on its card. The 24h Change dims no further than 85%, the least at which Signal Coral (4.7:1) and a flat Fog Gray change (4.5:1) still pass. Labels, the USDT unit and the “—” of a missing stat stay whole, since Fog Gray at 60% would fall to 2.9:1; so do controls and the chart. Staleness is expressed through opacity, never by recoloring values.",
         "section": "colors"
       },
       {
         "name": "The Tabular Rule",
-        "body": "Every live number is set in tabular figures inside a box with a fixed height and line height (for example a 20px line in a 20px box), so a ticking price never nudges its neighbors.",
+        "body": "Every live number is set in tabular figures inside a box with a fixed height and line height (for example a 20px line in a 20px box), so a ticking price never nudges its neighbors. Formats hold their width too: a 24h Change is signed with \"+\" or a typographic minus \"−\" (U+2212), never a hyphen, and a compact volume keeps one decimal (1.0B, not 1B).",
         "section": "typography"
       },
       {
@@ -344,7 +344,7 @@
       },
       {
         "name": "The Reserved Space Rule",
-        "body": "Whatever arrives late already has its box: skeletons are sized like the value they stand in for, the chart's box is server-rendered at full size, and \"Featured since\" reserves its width. Data arriving never moves the layout.",
+        "body": "Whatever arrives late already has its box: skeletons are sized like the value they stand in for (a Coin Card's are 3.25em wide, about a six-figure value, so they follow the value's type size), the chart's box is server-rendered at full size, and \"Featured since\" reserves its width. Data arriving never moves the layout.",
         "section": "layout"
       },
       {
@@ -364,7 +364,7 @@
       "Do follow prices and volumes with a 0.75rem Fog Gray \"USDT\".",
       "Do sign every 24h Change and color it Signal Mint (up), Signal Coral (down) or Fog Gray (flat).",
       "Do draw absent content (an empty result, a chart that is loading or unavailable, a crashed section) as a dashed Hairline Steel outline with Fog Gray text.",
-      "Do dim the content area with opacity alone when the feed is not Live: 60%, or 75% while first Connecting.",
+      "Do dim only the values with opacity when the feed is not Live: 60%, or 75% while first Connecting, and never the 24h Change below 85%.",
       "Do keep radii concentric and growing with the container: 6px inside 8px, 12px for cards, 16px for the Featured Card, and pills for status.",
       "Do keep motion to the two curves, and replace movement with a crossfade under reduced motion."
     ],

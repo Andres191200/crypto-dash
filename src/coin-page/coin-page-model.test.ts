@@ -167,7 +167,7 @@ describe("the coin's 24-hour stats", () => {
       state: "present",
       stats: {
         price: "138.05",
-        change: "-1.20%",
+        change: "−1.20%",
         direction: "down",
         high: "144.10",
         low: "131.02",
@@ -203,7 +203,7 @@ describe("the coin's 24-hour stats", () => {
         direction: "up",
         high: "141.20",
         low: "131.02",
-        volume: "1B",
+        volume: "1.0B",
       },
     });
 

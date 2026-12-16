@@ -89,9 +89,9 @@ test("a Coin Page has its own title and description, and shows the coin's live 2
     page.getByRole("status", { name: "Connection Status" }),
   ).toHaveText("Live");
   await expect(stat(coinHeader(page), "Price")).toHaveText("150.12 USDT");
-  await expect(stat(coinHeader(page), "24h Change")).toHaveText("-2.50%");
+  await expect(stat(coinHeader(page), "24h Change")).toHaveText("−2.50%");
   await expect(stat(dayStats(page), "Price")).toHaveText("150.12 USDT");
-  await expect(stat(dayStats(page), "24h Change")).toHaveText("-2.50%");
+  await expect(stat(dayStats(page), "24h Change")).toHaveText("−2.50%");
   await expect(stat(dayStats(page), "24h High")).toHaveText("151.00");
   await expect(stat(dayStats(page), "24h Low")).toHaveText("129.50");
   await expect(stat(dayStats(page), "24h Volume")).toHaveText("2.4B USDT");
