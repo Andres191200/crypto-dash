@@ -38,5 +38,5 @@ test("a @ticker message from Binance updates the matching Coin Card", async ({
   });
 
   await expect(stat(solana, "Price")).toHaveText("141.90 USDT");
-  await expect(stat(solana, "24h Change")).toHaveText("-0.41%");
+  await expect(stat(solana, "24h Change")).toHaveText("−0.41%");
 });

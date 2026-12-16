@@ -11,19 +11,6 @@ const changeColor: Record<CoinStats["direction"], string> = {
   flat: "text-muted",
 };
 
-/**
- * A Coin Card price's type size, a step smaller for each longer magnitude,
- * so a six- or seven-digit price still fits beside the 24h Change. A price
- * keeps its length while it ticks (`formatPrice`), so its size holds too.
- */
-function cardPriceSize(price: string | undefined): string {
-  const length = price?.length ?? 0;
-  if (length >= 12) return "text-sm";
-  if (length >= 10) return "text-base";
-  if (length >= 9) return "text-lg";
-  return "text-xl";
-}
-
 /** The colour of a change, such as a card's 24h Change: green up, red down. */
 export function changeClassName(
   data:
@@ -44,7 +31,7 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
   const stats = data.state === "present" ? data.stats : null;
 
   return (
-    <article className="relative flex h-full flex-col gap-4 rounded-xl border border-border bg-surface p-4 has-[a:hover]:border-muted has-[a:focus-visible]:border-muted has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-muted/30">
+    <article className="@container relative flex h-full flex-col gap-3 rounded-xl border border-border bg-surface p-4 has-[a:hover]:border-muted has-[a:focus-visible]:border-muted has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-muted/30 sm:gap-4">
       <div className="flex items-center gap-3">
         <CoinLogo coin={coin} className="size-8" />
         <CoinHeading
@@ -52,60 +39,109 @@ export function CoinCard({ card: { coin, data } }: { card: CoinCardView }) {
           href={coinPagePath(coin.ticker)}
           className="flex min-w-0 flex-1 items-baseline gap-2"
           nameClassName="truncate font-medium"
-          tickerClassName="ml-auto font-mono text-xs text-muted"
+          tickerClassName="shrink-0 font-mono text-xs text-muted"
         />
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-3 text-sm tabular-nums">
+      {/* Under 640px the cards stack in one column, so each card is
+          compact and no stat is dropped: price and 24h Change share one
+          baseline with no label row, and High, Low and Volume run in one
+          quiet line of short labels, wrapping only on the narrowest
+          phones. Every label keeps its full text for a screen reader. */}
+      <dl className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums sm:grid sm:grid-cols-2 sm:gap-y-3">
         {/* Price and 24h Change share a subgrid, so their labels share a
-            line and their values a baseline, whatever size the price is. */}
-        <div className="col-span-2 grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[auto_auto] gap-x-3 gap-y-1">
+            line and their values a baseline. The price's size follows the
+            card's width, not the price's length, so every card in a row
+            sets its price alike: 16px in the narrowest cards, 18px, then
+            the Title's 20px once a 100,000.00 price fits. The "24h Change"
+            label hangs left over the label row, so the change's column is
+            only as wide as its value and the price keeps the rest. */}
+        <div className="mb-1 flex basis-full items-baseline justify-between gap-3 sm:col-span-2 sm:mb-0 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:grid-rows-[auto_auto] sm:gap-y-1">
           <Stat
-            label="Price"
+            label={<span className="max-sm:sr-only">Price</span>}
             data={data}
-            skeleton="w-28"
-            className="row-span-2 grid grid-rows-subgrid items-baseline"
-            valueClassName={`h-7 leading-7 font-medium whitespace-nowrap ${cardPriceSize(stats?.price)}`}
+            skeleton={valueSkeleton}
+            className="min-w-0 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:items-baseline"
+            valueClassName="h-7 leading-7 font-medium whitespace-nowrap text-base @min-[13rem]:text-lg @min-[14rem]:text-xl"
+            unit
           >
-            {stats?.price} <QuoteAsset />
+            {stats?.price}
           </Stat>
           <Stat
-            label="24h Change"
+            label={
+              // One span, so the hanging label's flex keeps the space.
+              <span>
+                24h<span className="max-sm:sr-only"> Change</span>
+              </span>
+            }
             data={data}
             skeleton="w-14"
-            className="row-span-2 grid grid-rows-subgrid items-baseline justify-items-end"
+            className="flex shrink-0 items-baseline gap-x-1.5 sm:row-span-2 sm:grid sm:grid-rows-subgrid sm:justify-items-end sm:gap-x-0 sm:[&>dt]:flex sm:[&>dt]:w-0 sm:[&>dt]:justify-end sm:[&>dt]:whitespace-nowrap"
             valueClassName={`h-5 leading-5 font-medium whitespace-nowrap ${changeClassName(data)}`}
+            change
           >
             {stats?.change}
           </Stat>
         </div>
         <Stat
-          label="24h High"
+          label={<ShortLabel short="H" rest="igh" />}
           data={data}
-          skeleton="w-20"
-          valueClassName="h-4 leading-4 whitespace-nowrap"
+          skeleton={valueSkeleton}
+          className={compactStat}
+          valueClassName={compactValue}
         >
           {stats?.high}
         </Stat>
+        {/* The right column shares one edge: 24h Change, 24h Low and the
+            Volume footer's value all end at the card's content edge. */}
         <Stat
-          label="24h Low"
+          label={<ShortLabel short="L" rest="ow" />}
           data={data}
-          skeleton="w-20"
-          valueClassName="h-4 leading-4 whitespace-nowrap"
+          skeleton={valueSkeleton}
+          className={`${compactStat} sm:items-end`}
+          valueClassName={compactValue}
         >
           {stats?.low}
         </Stat>
         <Stat
-          label="24h Volume"
+          label={<ShortLabel short="Vol" rest="ume" />}
           data={data}
-          skeleton="w-20"
-          className="col-span-2 flex items-center justify-between gap-1"
-          valueClassName="h-4 leading-4 whitespace-nowrap"
+          skeleton={valueSkeleton}
+          className="flex items-baseline gap-1 sm:col-span-2 sm:items-center sm:justify-between sm:border-t sm:border-border sm:pt-3"
+          valueClassName={compactValue}
+          unit
         >
-          {stats?.volume} <QuoteAsset />
+          {stats?.volume}
         </Stat>
       </dl>
     </article>
+  );
+}
+
+/**
+ * The skeleton of a card's price, High, Low or Volume: as wide as a
+ * typical value of six figures, such as 431.39 or 224.4M (measured at
+ * 3.3em in Geist's tabular figures). It is set in `em`, so it follows the
+ * value's own type size, which changes with the card's width and the
+ * breakpoint, and the value arrives in about the space its skeleton held.
+ */
+const valueSkeleton = "w-[3.25em]";
+
+/** A High, Low or Volume stat: a column from 640px, inline under it. */
+const compactStat = "flex items-baseline gap-1 sm:flex-col";
+const compactValue = "h-5 leading-5 whitespace-nowrap text-xs sm:text-sm";
+
+/**
+ * A Coin Card's 24h stat label, e.g. "24h High", shortened to "H" under
+ * 640px. The rest stays for a screen reader, so the label is whole.
+ */
+function ShortLabel({ short, rest }: { short: string; rest: string }) {
+  return (
+    <>
+      <span className="max-sm:sr-only">24h </span>
+      {short}
+      <span className="max-sm:sr-only">{rest}</span>
+    </>
   );
 }
 
@@ -172,29 +208,39 @@ export function CoinHeading({
   );
 }
 
-/** One labelled stat of a card, in a `<dl>`. */
+/**
+ * One labelled stat of a card, in a `<dl>`. With `unit`, the Quote Asset
+ * follows the value.
+ */
 export function Stat({
   label,
   data,
   skeleton,
   className = "flex flex-col gap-1",
   valueClassName,
+  unit = false,
+  change = false,
   children,
 }: {
-  label: string;
+  /** The label: its text is the stat's whole name, e.g. "24h High". */
+  label: ReactNode;
   /** Only whether the stat is loading, missing or present matters here. */
   data: { state: CardData["state"] };
   /** The skeleton's width, sized like the value it stands in for. */
   skeleton: string;
   className?: string;
   valueClassName: string;
+  /** Whether the value is followed by the Quote Asset, e.g. "USDT". */
+  unit?: boolean;
+  /** Whether the value is a change, which dims less while stale. */
+  change?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className={className}>
       <dt className="text-xs text-muted">{label}</dt>
       <dd className={valueClassName}>
-        <StatValue data={data} skeleton={skeleton}>
+        <StatValue data={data} skeleton={skeleton} unit={unit} change={change}>
           {children}
         </StatValue>
       </dd>
@@ -202,16 +248,39 @@ export function Stat({
   );
 }
 
-/** One stat: a skeleton while loading, "—" when missing, else the value. */
+/**
+ * While the feed is not Live (`PageLayout`'s `data-stale`), a value dims,
+ * and nothing else does: its label and unit stay whole, so they keep their
+ * 4.5:1. A value is 60% opaque (75% while first Connecting), 6:1 on its
+ * card. A change dims only to 85%, the least at which every direction
+ * still passes: Signal Coral 4.7:1, a flat Fog Gray change 4.5:1. State
+ * indication: an opacity-only transition, so it stays on the compositor and
+ * is kept under reduced motion.
+ */
+const staleValue =
+  "transition-opacity duration-200 ease-[ease] group-data-[stale=connecting]/feed:opacity-75 group-data-[stale=lost]/feed:opacity-60";
+const staleChange =
+  "transition-opacity duration-200 ease-[ease] group-data-[stale]/feed:opacity-85";
+
+/**
+ * One stat: a skeleton while loading, "—" when missing, else the value,
+ * dimmed while stale.
+ */
 export function StatValue({
   data,
   skeleton,
+  unit = false,
+  change = false,
   children,
 }: {
   /** Only whether the stat is loading, missing or present matters here. */
   data: { state: CardData["state"] };
   /** The skeleton's width, sized like the value it stands in for. */
   skeleton: string;
+  /** Whether the value is followed by the Quote Asset, e.g. "USDT". */
+  unit?: boolean;
+  /** Whether the value is a change, which dims less while stale. */
+  change?: boolean;
   children: ReactNode;
 }) {
   switch (data.state) {
@@ -225,10 +294,22 @@ export function StatValue({
         </span>
       );
     case "present":
-      return children;
+      return (
+        <>
+          <span data-stale-value className={change ? staleChange : staleValue}>
+            {children}
+          </span>
+          {unit && (
+            <>
+              {" "}
+              <QuoteAsset />
+            </>
+          )}
+        </>
+      );
   }
 }
 
-export function QuoteAsset() {
+function QuoteAsset() {
   return <span className="text-xs font-normal text-muted">{QUOTE_ASSET}</span>;
 }

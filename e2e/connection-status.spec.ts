@@ -12,7 +12,7 @@ function effectiveOpacity(locator: Locator): Promise<number> {
   });
 }
 
-test("the page claims Live only once its socket opens: until then it is Connecting, dimmed, with no Reconnecting toast", async ({
+test("the page claims Live only once its socket opens: until then it is Connecting, with no Reconnecting toast", async ({
   page,
   fakeBinance,
 }) => {
@@ -21,9 +21,9 @@ test("the page claims Live only once its socket opens: until then it is Connecti
   await page.goto("/");
 
   const badge = page.getByRole("status", { name: "Connection Status" });
-  const grid = page.getByRole("list", { name: "Coin Cards" });
+  // Only values dim while not Live, and before the first socket no card
+  // has one: the dim itself is checked once the feed is lost, below.
   await expect(badge).toHaveText("Connecting");
-  await expect.poll(() => effectiveOpacity(grid)).toBeLessThan(1);
 
   // The first sockets are refused; the page keeps trying, still Connecting.
   await page.clock.runFor(5_000);
@@ -35,7 +35,6 @@ test("the page claims Live only once its socket opens: until then it is Connecti
   await page.clock.runFor(10_000);
 
   await expect(badge).toHaveText("Live");
-  await expect.poll(() => effectiveOpacity(grid)).toBe(1);
 });
 
 test("losing the Binance socket shows Reconnecting, then Disconnected with dimmed data, and recovers to Live", async ({
@@ -56,17 +55,19 @@ test("losing the Binance socket shows Reconnecting, then Disconnected with dimme
 
   const badge = page.getByRole("status", { name: "Connection Status" });
   const reconnecting = page.getByText("Reconnecting…");
-  const solanaPrice = stat(coinCard(page, "Solana SOL"), "Price");
+  const solana = coinCard(page, "Solana SOL");
+  const solanaPrice = stat(solana, "Price");
+  const solanaPriceValue = solanaPrice.getByText("142.37", { exact: true });
   await expect(solanaPrice).toHaveText("142.37 USDT");
   await expect(badge).toHaveText("Live");
   await expect(reconnecting).toBeHidden();
-  await expect.poll(() => effectiveOpacity(solanaPrice)).toBe(1);
+  await expect.poll(() => effectiveOpacity(solanaPriceValue)).toBe(1);
 
   fakeBinance.refuseConnections();
   fakeBinance.dropConnections();
 
   await expect(reconnecting).toBeVisible();
-  await expect.poll(() => effectiveOpacity(solanaPrice)).toBeLessThan(1);
+  await expect.poll(() => effectiveOpacity(solanaPriceValue)).toBeLessThan(1);
 
   await page.clock.runFor(30_000);
 
@@ -76,14 +77,23 @@ test("losing the Binance socket shows Reconnecting, then Disconnected with dimme
   );
   await expect(staleNote).toBeVisible();
   await expect(reconnecting).toBeHidden();
-  await expect.poll(() => effectiveOpacity(solanaPrice)).toBeLessThan(1);
-  // The last known numbers stay on screen, dimmed.
+  // The last known numbers stay on screen, dimmed. Only the values dim:
+  // labels and units stay whole, and the 24h Change dims to no less than
+  // 0.85, so all of them keep 4.5:1 on the card.
+  await expect.poll(() => effectiveOpacity(solanaPriceValue)).toBe(0.6);
   await expect(solanaPrice).toHaveText("142.37 USDT");
+  expect(await effectiveOpacity(solanaPrice.getByText("USDT"))).toBe(1);
+  expect(
+    await effectiveOpacity(solana.getByRole("term").filter({ hasText: /^Price$/ })),
+  ).toBe(1);
+  expect(
+    await effectiveOpacity(stat(solana, "24h Change").locator("[data-stale-value]")),
+  ).toBe(0.85);
 
   fakeBinance.acceptConnections();
   await page.clock.runFor(30_000);
 
   await expect(badge).toHaveText("Live");
   await expect(staleNote).toBeHidden();
-  await expect.poll(() => effectiveOpacity(solanaPrice)).toBe(1);
+  await expect.poll(() => effectiveOpacity(solanaPriceValue)).toBe(1);
 });

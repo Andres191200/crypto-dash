@@ -6,7 +6,6 @@ import {
   changeClassName,
   CoinHeading,
   CoinLogo,
-  QuoteAsset,
   Stat,
 } from "@/components/coin-card";
 import { FeaturedBadge } from "@/components/featured-badge";
@@ -88,14 +87,16 @@ export function FeaturedCard({
             // A seven-digit price steps down on the narrowest phones.
             (stats?.price.length ?? 0) >= 12 ? "text-3xl sm:text-4xl" : "text-4xl"
           }`}
+          unit
         >
-          {stats?.price} <QuoteAsset />
+          {stats?.price}
         </Stat>
         <Stat
           label="24h Change"
           data={data}
           skeleton="w-14"
           valueClassName={`h-5 leading-5 font-medium ${change}`}
+          change
         >
           {stats?.change}
         </Stat>
@@ -120,8 +121,9 @@ export function FeaturedCard({
           data={data}
           skeleton="w-20"
           valueClassName="h-5 leading-5 whitespace-nowrap"
+          unit
         >
-          {stats?.volume} <QuoteAsset />
+          {stats?.volume}
         </Stat>
       </dl>
 
